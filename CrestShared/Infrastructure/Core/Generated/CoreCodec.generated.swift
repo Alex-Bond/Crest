@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc2, 0x4c, 0x8d, 0xd6, 0x6a, 0x14, 0x5c, 0x2b, 0xf9, 0xb9, 0x05, 0x21, 0x13, 0x75, 0xc5, 0xad, 0x84, 0xb4, 0x0d, 0x8b, 0xc8, 0xeb, 0xde, 0xc6, 0x3d, 0x10, 0x7e, 0xe4, 0xfa, 0x21, 0x56, 0x2d
+        0x24, 0xd5, 0xec, 0x5b, 0x05, 0xd9, 0x47, 0x17, 0x56, 0x62, 0x34, 0x2d, 0x80, 0xb7, 0x7e, 0x44, 0x7e, 0xaa, 0xdb, 0x4c, 0x7f, 0xa1, 0x4c, 0x95, 0x23, 0xe9, 0x2a, 0x7f, 0x64, 0x61, 0xe7, 0xcc
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -30857,11 +30857,33 @@ extension SecureOriginVerdict {
 extension SelectAllSidebarItems {
     init(from reader: inout WireReader) throws(WireError) {
         let spaceID = try reader.readUUID()
-        self.init(spaceID: spaceID)
+        let sections: [TabPlacement]?
+        if try reader.readPresence() {
+            let sectionsValueCount = try reader.readCount()
+            var sectionsValue: [TabPlacement] = []
+            sectionsValue.reserveCapacity(sectionsValueCount)
+            for _ in 0..<sectionsValueCount {
+                let sectionsValueElement = try TabPlacement(from: &reader)
+                sectionsValue.append(sectionsValueElement)
+            }
+            sections = sectionsValue
+        } else {
+            sections = nil
+        }
+        self.init(spaceID: spaceID, sections: sections)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(spaceID)
+        if let present0 = sections {
+            writer.writePresence(true)
+            writer.writeCount(present0.count)
+            for element1 in present0 {
+                element1.encode(into: &writer)
+            }
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 
