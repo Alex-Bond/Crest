@@ -167,10 +167,11 @@ Xcode builds and embeds the self-contained .NET core for Mac, iOS, and Simulator
 
 ## Releases and updates
 
-The [Crest 0.11 release notes](https://crestbrowser.com/releases/mac/stable/0.11.0/) describe the
-new look, Site Controls, the new setup and Space looks made from a template,
-colors and an icon. Crest requires macOS 15 or later on Mac, on Apple silicon
-or Intel; iPhone and iPad use WebKit.
+The [Crest 0.13 release notes](https://crestbrowser.com/releases/mac/stable/0.13.0/) describe the
+Library, one timeline for a Space's history, archived tabs and downloads; the
+Space manager; the download pile; and smoother Spaces and sidebar on Mac. Crest
+requires macOS 15 or later on Mac, on Apple silicon or Intel; iPhone and iPad
+use WebKit.
 
 When updating from a WebKit-only release, your Spaces, tabs, history, and Crest
 Passwords carry over. Chromium has separate website storage, so sites may ask
