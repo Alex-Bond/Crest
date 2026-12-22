@@ -92,6 +92,25 @@ struct BrowserLayoutSplitChip: View {
         }
     }
 
+    /// What the split's header knows and acts through in the sidebar.
+    private var configuration: BrowserSidebarSplitGroupRowConfiguration? {
+        model.browser.windowModel.map { window in
+            BrowserSidebarSplitGroupRowConfiguration(
+                sidebarInteraction: model.sidebarInteraction, groupID: row.id,
+                members: row.members.compactMap { space.shownTab($0) },
+                context: .layout(of: space, window: window, in: model, interaction: model.sidebarInteraction),
+                spacePresentation: nil)
+        }
+    }
+
+    /// Closes a split of open tabs, as a middle click on its header does in
+    /// the sidebar.
+    private func dismissFromMiddleClick() {
+        guard let configuration, configuration.canClose else { return }
+        willClose()
+        configuration.closeSplit()
+    }
+
     /// The split across a bar: its stacked icons, then its tabs at the
     /// strip's share, or as favicons while it is collapsed, in its outline.
     private func across(_ fit: LayoutStripFit) -> some View {
@@ -100,6 +119,7 @@ struct BrowserLayoutSplitChip: View {
                 model: model, space: space, row: row, isCollapsed: isCollapsed, toggle: toggleCollapse
             )
             .frame(width: fit.least)
+            .modifier(BrowserPlatformRowAuxiliaryClickModifier(perform: dismissFromMiddleClick))
             segments(fit: fit)
         }
         .padding(.horizontal, fit.bandInset)
