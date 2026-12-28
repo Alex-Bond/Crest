@@ -202,6 +202,10 @@ public sealed class AppearanceSwitch {
         isOn: appearance => appearance.CardsTakeFoldedHalf,
         setting: (appearance, on) => appearance with { CardsTakeFoldedHalf = on });
 
+    public static readonly AppearanceSwitch AlignsAddressLeft = new(name: "alignsAddressLeft", standard: false,
+        isOn: appearance => appearance.Address.AlignsLeft,
+        setting: (appearance, on) => appearance with { Address = appearance.Address with { AlignsLeft = on } });
+
     public static IReadOnlyList<AppearanceSwitch> All { get; } = [
         SidebarOnRight, RevealsSidebarInFullScreen, RevealsSidebarOnSpaceShortcut, AnimatesSpacePages, PinsFillRow,
         ShowsPictureInPictureBorder, UsesSquarePictureInPictureCorners, AllowsFloatingSidebar, PreviewsTabsOnHover,
@@ -209,7 +213,7 @@ public sealed class AppearanceSwitch {
         UsesAccentWhenEditing, AnimatesIntoCommandPalette, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, FoldersAlwaysVisible,
         FoldersShowTabCounts, FoldersShowBorders, FoldersIconOnly, FoldersTintTitle, GroupsAlwaysVisible, GroupsShowTabCounts,
         GroupsShowBorders, GroupsTintTitle, AnimatesTabSelection, CompactSplits, OpensNewTabAtField, FillsClosedDisplay,
-        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf
+        ShowsClockOnClosedDisplay, DocksClosedToolbar, HidesBarWhileScrolling, CardsTakeFoldedHalf, AlignsAddressLeft
     ];
 
     #endregion

@@ -101,6 +101,65 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertEqual(paletteWithoutPaste.items, openPalette(clipboard: "").items)
     }
 
+    func testEscapeRestoresAnEditedAddressOnlyOnce() async {
+        let address = "https://example.com/path"
+        let tab = TabState.Seed(title: "Example", url: URL(string: address), placement: .current)
+        let space = makeSpace([tab])
+        let browser = BrowserStore(
+            seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
+        var dismissed = false
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: address,
+            commands: nil, isSourceAvailable: { _ in true }, dismiss: { dismissed = true })
+        let edit = BrowserAddressEdit()
+        edit.begin(model, reduceMotion: true)
+        var replacements: [String] = []
+        model.replaceText = { replacements.append($0) }
+        model.updateCompletionEditing(text: "draft", selection: NSRange(location: 5, length: 0), isComposing: false)
+        XCTAssertTrue(model.requestedResults)
+        await model.waitForPendingResults()
+        XCTAssertNotNil(edit.selectedResult)
+        XCTAssertEqual(edit.selectedResult, model.items.first)
+        edit.escape(model)
+        XCTAssertNil(edit.selectedResult)
+        XCTAssertEqual(model.query, address)
+        XCTAssertFalse(model.requestedResults)
+        XCTAssertFalse(dismissed)
+        edit.escape(model)
+        XCTAssertTrue(dismissed)
+        XCTAssertEqual(replacements, [address])
+    }
+
+    func testReturnInAnEmptyTopFieldCannotOpenAnUnseenClipboardAddress() async {
+        let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/"), placement: .current)
+        let space = makeSpace([tab])
+        let browser = BrowserStore(
+            seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
+        let store = BrowserAppPreferenceStore.shared
+        let previous = store.palette
+        defer { store.palette = previous }
+        var preferences = AppPreferences.default
+        preferences.palette = preferences.palette.offering(.pasteAndGo, true)
+        store.palette = preferences.palette
+        XCTAssertTrue(
+            browser.sendAppPreferences(
+                SetAppPreferences(workspaceID: browser.family.workspaceID, preferences: preferences)))
+        var committed = false
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: "",
+            commands: nil, didCommit: { committed = true }, isSourceAvailable: { _ in true }, dismiss: {},
+            readPasteboard: { "https://clipboard.example/" })
+        await model.waitForPendingResults()
+        guard let offer = model.items.first(where: { $0.row.kind == .pasteAndGo }) else {
+            return XCTFail("Expected a clipboard offer")
+        }
+        model.moveSelection(by: offer.index - model.selectedResultIndex)
+        model.pressReturn(locationOnly: true)
+        await model.waitForPendingResults()
+        XCTAssertFalse(committed)
+        XCTAssertEqual(browser.shownTab?.url, "https://example.com/")
+    }
+
     private func makeSpace(_ tabs: [TabState.Seed]) -> SpaceState.Seed {
         SpaceState.Seed(
             name: "Current", symbol: "globe", accent: .indigo, folders: [],

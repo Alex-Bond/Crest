@@ -26,6 +26,7 @@ import {
     type PaletteRankedGroup,
     type PaletteRankedRow,
     type PaletteRemoteReply,
+    PaletteRowKind,
     type PaletteScope,
     PaletteScopeFilter,
     type PaletteScopeMove,
@@ -79,7 +80,7 @@ export interface PaletteField {
     /** Applies the edit and reports the resulting native state. */
     applyCompletion(insertion: CompletionInsertion): void;
     /** Replaces the value and reports its native selection. */
-    replaceText(text: string): void;
+    replaceText(text: string, selectAll?: boolean): void;
 }
 
 interface PaletteRank {
@@ -161,6 +162,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** The highlighted row in the drawn frame. */
     public get selectedId(): string | null {
         return this.chosen;
+    }
+
+    /** A model-driven replacement can dispatch a native input event synchronously. */
+    public get isReplacingText(): boolean {
+        return this.installingEntry;
     }
 
     /** Whether the drawn frame answers the current edit. */
@@ -318,31 +324,38 @@ export class PaletteInteraction implements PaletteMovePerformer {
         const row = this.ranked.find((candidate) => candidate.id === this.chosen) ?? this.ranked[0];
         const address = row?.editableAddress;
         if (!address || address === this.text) return false;
-        this.enteredProvider = null;
-        this.enteredScope = null;
-        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
-        this.replace(PaletteUnfiltered(), address, true);
+        this.unfilter(address, true);
+        return true;
+    }
+
+    public restoreOpeningAddress(): boolean {
+        if (this.text === this.openedWith && !this.provider && !this.scope) return false;
+        this.unfilter(this.openedWith, true, true);
         return true;
     }
 
     /** Leaves narrowing and preserves the field's text. */
     public leaveScope(): boolean {
         if (!this.provider && !this.scope) return false;
-        this.enteredProvider = null;
-        this.enteredScope = null;
-        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
-        this.replace(PaletteUnfiltered(), this.text);
+        this.unfilter(this.text);
         return true;
     }
 
-    private replace(narrowing: PaletteNarrowing, text: string, suppressCompletion = false): void {
+    private unfilter(text: string, suppressCompletion = false, selectAll = false): void {
+        this.enteredProvider = null;
+        this.enteredScope = null;
+        this.fieldText = { placeholder: PaletteLabel.placeholder.text, leaveSearchTitle: null, leaveSearchLabel: null };
+        this.replace(PaletteUnfiltered(), text, suppressCompletion, selectAll);
+    }
+
+    private replace(narrowing: PaletteNarrowing, text: string, suppressCompletion = false, selectAll = false): void {
         this.narrowing = narrowing;
         if (text !== this.text) this.chosen = this.ranked[0]?.id ?? null;
         this.text = text;
         this.editor.offer(null);
         this.rejectCompletion();
         this.installingEntry = true;
-        this.field?.replaceText(text);
+        this.field?.replaceText(text, selectAll);
         this.installingEntry = false;
         if (suppressCompletion) this.rejectCompletion();
         this.ask();
@@ -575,9 +588,12 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     /** Queues Return using the modifier keys at keydown. */
-    public pressReturn(mask: ShortcutModifiers): void {
+    public pressReturn(mask: ShortcutModifiers, locationOnly = false): void {
         this.whenReady((model) => {
-            const row = model.rows.find((item) => item.id === model.selectedId) ?? model.rows[0];
+            // With no list visible, Return must never run a clipboard offer or another hidden suggestion.
+            const row = locationOnly
+                ? model.rows.find((item) => item.row.kind === PaletteRowKind.openAddress)
+                : (model.rows.find((item) => item.id === model.selectedId) ?? model.rows[0]);
             if (row) model.activate(row, mask);
         });
     }

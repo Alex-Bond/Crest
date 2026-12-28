@@ -22,6 +22,15 @@ private struct PaletteRank {
 @MainActor
 @Observable
 final class BrowserCommandPaletteModel {
+    // MARK: - Types
+
+    /// Keep the outgoing rows stable while the field restores its original text.
+    private enum ResultsRequest: Equatable {
+        case hidden
+        case requested
+        case deferred(UUID)
+    }
+
     // MARK: - Static Variables
 
     /// How long Return, Tab or Down wait for the off-main answer to what was
@@ -50,6 +59,13 @@ final class BrowserCommandPaletteModel {
     let commands: BrowserCommandPaletteCommandRegistry?
     private let origin: PaletteOrigin?
 
+    /// Seeded text alone does not open the suggestions beneath a top field.
+    private var resultsRequest = ResultsRequest.hidden
+    var requestedResults: Bool { resultsRequest == .requested }
+    var defersResults: Bool {
+        if case .deferred = resultsRequest { return true }
+        return false
+    }
     private(set) var query: String
 
     private(set) var groups: [BrowserCommandPaletteGroup] = []
@@ -299,6 +315,7 @@ final class BrowserCommandPaletteModel {
         guard !isComposing else { return }
         if !text.utf16.elementsEqual(query.utf16) {
             dropWaitingKey()
+            resultsRequest = .requested
             query = text
             selectedResultIndex = 0
             requestAnswer()
@@ -370,10 +387,36 @@ final class BrowserCommandPaletteModel {
     /// Return runs the selected row, once the answer to what was typed
     /// arrived. While the palette can no longer act for its window, Return
     /// says so instead.
-    func pressReturn(modifiers: EventModifiers = []) {
+    func pressReturn(modifiers: EventModifiers = [], locationOnly: Bool = false) {
         guard canAct else { return refuseUnavailable() }
         let mask = ShortcutModifiers(paletteModifiers: modifiers)
-        waitForAnswer(picks: true) { [weak self] in self?.activateSelectedResult(modifiers: mask) }
+        waitForAnswer(picks: true) { [weak self] in
+            guard let self else { return }
+            if locationOnly {
+                // No suggestion is visible. Never run a hidden clipboard offer.
+                if let address = items.first(where: { $0.row.kind == .openAddress }) {
+                    activate(address, modifiers: mask)
+                }
+            } else {
+                activateSelectedResult(modifiers: mask)
+            }
+        }
+    }
+
+    func hideResults(until token: UUID? = nil) {
+        resultsRequest = token.map(ResultsRequest.deferred) ?? .hidden
+    }
+
+    func resumeResults(_ token: UUID) {
+        guard resultsRequest == .deferred(token) else { return }
+        resultsRequest = .hidden
+        refreshRankedResults()
+    }
+
+    func revealResults() {
+        let needsRefresh = defersResults
+        resultsRequest = .requested
+        if needsRefresh { refreshRankedResults() }
     }
 
     /// Down moves to the next row, once the answer to what was typed arrived.
@@ -434,6 +477,15 @@ final class BrowserCommandPaletteModel {
     func takeOffer(_ offer: PaletteMove) {
         guard isCurrent, !completionEditing.isComposing else { return }
         offer.perform(on: self)
+    }
+
+    @discardableResult
+    func restoreOpeningAddress() -> Bool {
+        guard !query.utf16.elementsEqual(openedWith.utf16) || !isUnscoped else { return false }
+        activeProvider = nil
+        activeScope = nil
+        narrowed(keeping: openedWith)
+        return true
     }
 
     @discardableResult
@@ -770,7 +822,9 @@ final class BrowserCommandPaletteModel {
     private func requestAnswer(keepingSelection: Bool = false) {
         sequence &+= 1
         dropAnswers()
-        guard !isClosed, let question = question() else { return }
+        // Keep the outgoing draft rows stable until the restored address's
+        // suggestions can replace them out of sight.
+        guard !isClosed, !defersResults, let question = question() else { return }
         rank(PaletteRank(question: question, revision: sequence, keepsSelection: keepingSelection))
     }
 

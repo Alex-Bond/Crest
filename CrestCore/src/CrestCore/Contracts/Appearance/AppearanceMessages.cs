@@ -13,10 +13,12 @@ public sealed record TabAppearance(TabBorderScope Borders, bool OutlinesSelected
 /// How the address field and the command palette look on every Space on this
 /// device. `Color` is the accent the field wears, or null where it follows
 /// each Space's. `OpensNewTabAtField` has New Tab open the palette at a field
-/// along the window's top or bottom.
+/// along the window's top or bottom. `AlignsLeft` places the address at
+/// the left of a top bar field until editing begins.
 [Observed]
 public sealed record AddressAppearance(double Fill, double Border, bool UsesAccentWhenEditing, bool AnimatesIntoCommandPalette,
-    bool TintsPaletteWithSpaceAccent, bool ShowsCopyUrlButton, bool OpensNewTabAtField, AddressDisplay Display, BrandColor? Color);
+    bool TintsPaletteWithSpaceAccent, bool ShowsCopyUrlButton, bool OpensNewTabAtField, AddressDisplay Display, BrandColor? Color,
+    bool AlignsLeft);
 
 /// How folders read in every Space on this device. A Space's own folder color
 /// travels with its branding.

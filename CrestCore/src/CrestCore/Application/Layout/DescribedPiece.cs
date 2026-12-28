@@ -32,6 +32,9 @@ internal sealed record DescribedPiece(LayoutPiece Piece, DeviceLayout Layout, IR
     internal bool StandsInColumn => Stood?.Form == LayoutForm.Column;
     internal bool StandsInRail => Stood?.Form.IsRail == true;
     internal bool StandsInBar => Stood is { Form.IsAcross: true, InSide: false };
+    internal bool StandsInTopBar => StandsInBar && Layout.Region(LayoutEdge.Top).Items
+        .Concat(Layout.Corners.Where(corner => corner.Corner.Bar == LayoutEdge.Top).SelectMany(corner => corner.Items))
+        .SelectMany(item => item.Pieces()).Any(piece => piece.Id == Piece.Id);
     internal bool StandsAcross => Stood?.Form.IsAcross == true;
     internal bool SharesBar => Stood?.SharesBar == true;
 
@@ -171,6 +174,15 @@ internal sealed record DescribedPiece(LayoutPiece Piece, DeviceLayout Layout, IR
     internal LayoutPieceRow Number(LayoutPieceSetting setting, AppearanceNumber number) => new(setting, Amount(setting, number));
 
     internal LayoutNumberControl Amount(LayoutPieceSetting setting, AppearanceNumber number) => new(setting, number, number.Value(Appearance));
+
+    /// A switch shown as two named choices.
+    internal LayoutPieceRow Choice(LayoutPieceSetting setting, AppearanceSwitch choice, SettingsLabel off, SettingsLabel on) {
+        bool isOn = choice.IsOn(Appearance);
+        return new(setting, new LayoutChoiceControl([
+            new(new SettingsLabelText(off), !isOn, [new SetAppearanceSwitch(choice, IsOn: false)]),
+            new(new SettingsLabelText(on), isOn, [new SetAppearanceSwitch(choice, IsOn: true)])
+        ]));
+    }
 
     /// `choices` side by side, `chosen` the one it has.
     internal static LayoutPieceRow Choice<T>(LayoutPieceSetting setting, IReadOnlyList<T> choices, T chosen, Func<T, SettingsText> title,
