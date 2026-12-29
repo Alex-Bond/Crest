@@ -1,6 +1,6 @@
 import { getContext, setContext, tick } from "svelte";
 
-import { DesignSpacing } from "@crest/contracts";
+import { DesignSpacing, type PaletteSurface } from "@crest/contracts";
 import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
@@ -101,6 +101,11 @@ export class PaletteMorph {
         return getContext(PaletteMorph.context);
     }
 
+    /** Whether the palette of `surface` stands at an address field in a bar, as the core decides. */
+    public standsAtField(surface: PaletteSurface): boolean {
+        return this.appearance.current.palettesAtField.includes(surface);
+    }
+
     /** As on the Mac, only Open Location at a visible top field edits in place. */
     public editLocation(model: PaletteInteraction): void {
         const field = this.visibleField(
@@ -134,8 +139,8 @@ export class PaletteMorph {
     }
 
     /** Keeps the area and top address geometry current until the overlay unmounts. */
-    public measure(area: HTMLDivElement, edit?: AddressEdit): () => void {
-        const field = edit?.field ?? this.pageAddressField();
+    public measure(area: HTMLDivElement, surface: PaletteSurface, edit?: AddressEdit): () => void {
+        const field = edit?.field ?? (this.standsAtField(surface) ? this.pageAddressField() : null);
         const measure = (): void => {
             if (this.edit !== (edit ?? null)) return;
             if (field) {

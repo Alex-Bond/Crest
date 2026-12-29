@@ -146,7 +146,7 @@ export class AddressEdit {
             const observer = new ResizeObserver(measure);
             observer.observe(slot);
             observer.observe(this.field);
-            const release = SurfaceFocus.hold(true, ".palette-input input", null, () =>
+            const release = SurfaceFocus.hold(true, ".palette-input input", null, false, () =>
                 this.showsResults ? this.area : null,
             )(element);
             const stopPointer = on(element, "pointerdown", () => this.interruptOpening());
@@ -197,7 +197,7 @@ export class AddressEdit {
     public placement(morph: PaletteMorph): Attachment<HTMLDivElement> {
         return (element) => {
             this.area = element;
-            const release = morph.measure(element, this);
+            const release = morph.measure(element, this.model.origin.surface, this);
             const stop = on(element, "keydown", (event) => this.keyDown(event));
             return () => {
                 stop();

@@ -435,6 +435,17 @@ public sealed class DesignMotion {
     public static readonly DesignMotion SectionReorder = new(
         name: "sectionReorder", durationMilliseconds: 100, bounce: SnappyBounce);
 
+    /// One clockwise revolution of the reload arrow.
+    public static readonly DesignMotion ReloadTurn = new(
+        name: "reloadTurn", durationMilliseconds: 480, ease: DesignMotionEase.EaseInOut);
+
+    /// The last quarter of the turn, where a waiting Stop can take over.
+    public const int ReloadFinishMilliseconds = 200;
+
+    /// The Stop glyph settling at its full size.
+    public static readonly DesignMotion StopSettle = new(
+        name: "stopSettle", durationMilliseconds: 260, ease: DesignMotionEase.EaseInOut);
+
     /// The address moving into place for editing or returning to the center of its field.
     public static readonly DesignMotion AddressEdit = new(
         name: "addressEdit", durationMilliseconds: 140, bounce: SmoothBounce);
@@ -451,7 +462,7 @@ public sealed class DesignMotion {
         Recovery, SidebarScrollBubble, DownloadFlightAppearance, DownloadFlightTravel, PeekTravel, PeekScrim,
         ReducedMotionFade, SpaceManagerCrossfade, SpaceManagerGather, SpaceBoardDeal, SpaceManagerFocus,
         DeveloperPress, DragReorder, SelectionGlide, PlateRowsOut, PlateSelection, PeekLinkMenu,
-        OnboardingPresentation, AddressSwap, SectionReorder, AddressEdit
+        OnboardingPresentation, AddressSwap, SectionReorder, ReloadTurn, StopSettle, AddressEdit
     ];
 
     #endregion
