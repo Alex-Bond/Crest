@@ -43,8 +43,6 @@ export class AddressEdit {
     private phase = $state(EditPhase.editing);
     private results = $state(ResultPhase.hidden);
     private area: HTMLElement | null = null;
-    /** The page's address the field last showed at rest. */
-    private address: string | null = null;
     public cornerRadius = $state(0);
     public returning: Promise<void> | null = null;
 
@@ -117,9 +115,7 @@ export class AddressEdit {
     public follows(address: string): Attachment<HTMLElement> {
         return () =>
             untrack(() => {
-                const moved = this.address !== null && this.address !== address;
-                this.address = address;
-                if (moved && !this.closing) this.model.followAddress(address, !this.revealed);
+                if (!this.closing) this.model.followAddress(address, !this.revealed);
             });
     }
 

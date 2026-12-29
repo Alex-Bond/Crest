@@ -492,14 +492,14 @@ final class BrowserCommandPaletteModel {
     }
 
     /// Takes the page's new address as the one to go back to, and shows it
-    /// where the field still holds the old one and lists nothing. A draft or
-    /// an open list stays as it is.
+    /// where the field still holds the old one, all of it selected, and lists
+    /// nothing. A draft, a placed caret or an open list stays as it is.
     func followAddress(_ address: String) {
         guard !isClosed, isCompletionSourceAvailable, !address.isEmpty,
             !address.utf16.elementsEqual(openedWith.utf16)
         else { return }
         let isUntouched =
-            query.utf16.elementsEqual(openedWith.utf16) && isUnscoped && !completionEditing.isComposing
+            query.utf16.elementsEqual(openedWith.utf16) && isUnscoped && completionEditing.selectsAll
         openedWith = address
         guard isUntouched, !requestedResults else { return }
         narrowed(keeping: address)

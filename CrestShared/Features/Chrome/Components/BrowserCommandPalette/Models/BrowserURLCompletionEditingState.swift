@@ -23,6 +23,11 @@ struct BrowserURLCompletionEditingState: Equatable {
         !isComposing && selection == NSRange(location: text.utf16.count, length: 0)
     }
 
+    /// The whole text is selected, as it is until a person clicks or types in it.
+    var selectsAll: Bool {
+        !isComposing && selection == NSRange(location: 0, length: text.utf16.count)
+    }
+
     func canPropose(for query: String) -> Bool {
         !suppressed && !isComposing && text.utf16.elementsEqual(query.utf16)
             && selection == NSRange(location: query.utf16.count, length: 0)

@@ -31,7 +31,8 @@ const open = () => {
         core: { state: { subscribe: () => () => undefined }, query: () => new Promise(() => undefined) },
     };
     const origin = { windowId: "w", spaceId: "s", tabId: "t", pageId: null, surface: PaletteSurface.location };
-    const model = new PaletteInteraction({ session, held: 0, hasOrigin: () => true }, origin, first, true);
+    const source = { shown: true };
+    const model = new PaletteInteraction({ session, held: 0, hasOrigin: () => source.shown }, origin, first, true);
     const replaced = [];
     model.attach({
         replaceText: (text, selectAll) => {
@@ -41,8 +42,9 @@ const open = () => {
     });
     const edit = new AddressEdit(model, {}, null);
     const shows = (address) => edit.follows(address)();
+    model.update(first, 0, first.length, false);
     shows(first);
-    return { model, edit, replaced, shows };
+    return { model, edit, replaced, shows, source };
 };
 
 test("an open address nobody changed follows its page and lists nothing", () => {
@@ -75,6 +77,25 @@ test("an open list and text still being composed stay as they are", () => {
     composed.model.update("に", 1, 1, true);
     composed.shows(second);
     assert.deepEqual(composed.replaced, []);
+});
+
+test("a caret placed in the address stays, and going back gives the page's own address", () => {
+    const { model, replaced, shows } = open();
+    model.update(first, 8, 8, false);
+    shows(second);
+    assert.equal(model.text, first);
+    assert.deepEqual(replaced, []);
+    assert.equal(model.restoreOpeningAddress(), true);
+    assert.equal(model.text, second);
+});
+
+test("another tab's address never reaches the one open", () => {
+    const { model, replaced, shows, source } = open();
+    source.shown = false;
+    shows(second);
+    assert.equal(model.text, first);
+    assert.deepEqual(replaced, []);
+    assert.equal(model.restoreOpeningAddress(), false);
 });
 
 test("a page without an address leaves the open one alone", () => {

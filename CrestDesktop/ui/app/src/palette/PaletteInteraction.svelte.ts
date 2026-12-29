@@ -336,11 +336,12 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /**
      * Takes the page's new `address` as the one to go back to, and shows it
-     * where `replaces` allows and the field still holds the old one.
+     * where `replaces` allows and the field still holds the old one, all of it
+     * selected. A placed caret stays, as a draft does.
      */
     public followAddress(address: string, replaces: boolean): void {
-        if (this.closed || !address || address === this.openedWith) return;
-        const untouched = this.text === this.openedWith && !this.provider && !this.scope && !this.editor.isComposing;
+        if (this.closed || !address || address === this.openedWith || !this.host.hasOrigin(this)) return;
+        const untouched = this.text === this.openedWith && !this.provider && !this.scope && this.editor.selectsAll;
         this.openedWith = address;
         if (replaces && untouched && this.field) this.unfilter(address, true, true);
     }
