@@ -97,6 +97,9 @@ final class BrowserCommandPaletteModel {
     @ObservationIgnored var replaceText: ((String) -> Void)?
     /// Selects the whole address, from its start.
     @ObservationIgnored var selectAddress: (() -> Void)?
+    /// Whether the field still selects the whole address, as it does until a
+    /// person clicks or types in it.
+    @ObservationIgnored var selectsAddress: (() -> Bool)?
 
     /// The question the core is ranking off the main thread. Canceling it drops
     /// its answer, but the core still finishes it, so it stays here until then
@@ -499,7 +502,7 @@ final class BrowserCommandPaletteModel {
             !address.utf16.elementsEqual(openedWith.utf16)
         else { return }
         let isUntouched =
-            query.utf16.elementsEqual(openedWith.utf16) && isUnscoped && completionEditing.selectsAll
+            query.utf16.elementsEqual(openedWith.utf16) && isUnscoped && selectsAddress?() == true
         openedWith = address
         guard isUntouched, !requestedResults else { return }
         narrowed(keeping: address)

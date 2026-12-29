@@ -54,6 +54,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         model.replaceText = { [weak coordinator = coordinator] text in
             coordinator?.replaceText(text)
         }
+        model.selectsAddress = { [weak coordinator = coordinator] in
+            coordinator?.selectsAddress == true
+        }
         model.selectAddress = { [weak coordinator = coordinator] in
             coordinator?.selectAddress()
         }
@@ -291,6 +294,15 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 editor.setSelectedRange(NSRange(location: text.utf16.count, length: 0))
                 editingChanged()
             }
+        }
+
+        /// AppKit reports editing only from the first change to the text, so a
+        /// caret placed before it is read from the editor. A field that
+        /// doesn't edit yet selects its whole text once it does.
+        var selectsAddress: Bool {
+            guard let editor = field?.currentEditor() as? NSTextView else { return true }
+            return !editor.hasMarkedText()
+                && editor.selectedRange() == NSRange(location: 0, length: editor.string.utf16.count)
         }
 
         /// Replacing a long address leaves the field scrolled to its end.

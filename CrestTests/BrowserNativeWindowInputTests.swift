@@ -222,6 +222,17 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         XCTAssertEqual(model.query, address)
         XCTAssertEqual(editor.selectedRange(), NSRange(location: 0, length: address.utf16.count))
         XCTAssertFalse(model.requestedResults)
+
+        // A caret placed in the address stays, with the text it is in, and
+        // Escape then has the page's own address to go back to.
+        let caret = NSRange(location: 8, length: 0)
+        editor.setSelectedRange(caret)
+        let third = "https://example.com/third"
+        model.followAddress(third)
+        XCTAssertEqual(editor.string, address)
+        XCTAssertEqual(editor.selectedRange(), caret)
+        XCTAssertTrue(model.restoreOpeningAddress())
+        XCTAssertEqual(editor.string, third)
     }
 
     func testBackgroundSelectionClearsOnlyItsOwnEditor() throws {

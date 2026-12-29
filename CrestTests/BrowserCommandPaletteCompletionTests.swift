@@ -146,11 +146,9 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         var selections = 0
         model.replaceText = { replacements.append($0) }
         model.selectAddress = { selections += 1 }
-        func select(_ range: NSRange) {
-            model.updateCompletionEditing(text: model.query, selection: range, isComposing: false)
-        }
+        var selectsAll = true
+        model.selectsAddress = { selectsAll }
 
-        select(NSRange(location: 0, length: first.utf16.count))
         model.followAddress(second)
         XCTAssertEqual(model.query, second)
         XCTAssertEqual(replacements, [second])
@@ -160,11 +158,11 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertEqual(model.query, second)
 
         // A caret placed in the address stays, and so does an open list.
-        select(NSRange(location: 8, length: 0))
+        selectsAll = false
         model.followAddress(first)
         XCTAssertEqual(model.query, second)
         model.followAddress(second)
-        select(NSRange(location: 0, length: second.utf16.count))
+        selectsAll = true
         model.revealResults()
         model.followAddress(first)
         XCTAssertEqual(model.query, second)
