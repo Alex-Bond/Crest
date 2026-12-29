@@ -31,6 +31,12 @@ struct BrowserAddressResults: View {
                             maximumResultAreaHeight: min(height, BrowserCommandPaletteLayout.maximumResultAreaHeight),
                             morphNamespace: nil, restingWidth: field.width, queryIsFocused: $focused, showsField: false
                         )
+                        // The list keeps the field's width, so a narrow one
+                        // leaves the keys' room to the names.
+                        .environment(
+                            \.browserCommandPaletteShowsKeys,
+                            field.width >= CGFloat(DesignLayout.paletteInlineWidth.points)
+                        )
                         .opacity(edit.isCollapsing ? 0 : 1)
                         .transition(.identity)
                     }

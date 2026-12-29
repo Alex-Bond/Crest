@@ -1,7 +1,7 @@
 <script lang="ts">
     import { AddressEdit } from "../AddressEdit.svelte";
     import type { PaletteMorph } from "../PaletteMorph.svelte";
-    import type { PaletteProps } from "./PaletteListView";
+    import { PaletteListView, type PaletteProps } from "./PaletteListView";
     import ProviderChips from "./ProviderChips.svelte";
     import ResultList from "./ResultList.svelte";
 
@@ -11,6 +11,8 @@
     const { model, list } = $derived(edit);
     const { grow, collapse } = AddressEdit;
     const drop = $derived(morph.drop);
+    /** The list keeps the field's width, so a narrow one gives its rows' ends to their names. */
+    const narrow = $derived(!!drop && drop.width < PaletteListView.metrics.minimumInlineWidth);
 </script>
 
 <div class="palette-layer dropping address-results" {@attach edit.placement(morph)}>
@@ -18,7 +20,7 @@
     <div class="palette-scrim" onmousedown={() => edit.dismiss()}></div>
     {#if drop && edit.showsResults && !edit.closing}
         <div
-            class="palette-card dropping"
+            class={["palette-card", "dropping", narrow && "narrow"]}
             style:left="{drop.left}px"
             style:top="{drop.top}px"
             style:width="{drop.width}px"

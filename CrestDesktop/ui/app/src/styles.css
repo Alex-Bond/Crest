@@ -5045,7 +5045,8 @@ embed.page-frame {
     color: var(--pal-secondary);
 }
 
-.palette-row-trailing:empty {
+.palette-row-trailing:empty,
+.palette-card.narrow .palette-row-trailing > :not(.palette-row-opening) {
     display: none;
 }
 
