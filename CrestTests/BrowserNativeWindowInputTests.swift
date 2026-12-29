@@ -197,6 +197,33 @@ final class BrowserNativeWindowInputTests: XCTestCase {
         XCTAssertTrue(host.hitTest(outside) is BrowserPlatformCommandPaletteDismissLayer.ClickView)
     }
 
+    func testAnOpenAddressFollowsItsPageWithoutListingSuggestions() async throws {
+        let window = BrowserMacWindowKind.browser.makeWindow(identifiedBy: UUID())
+        defer { window.close() }
+        let content = try XCTUnwrap(window.contentView)
+        let browser = BrowserStore.hostingPages(.preview)
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.shownSpace, selectedTabID: browser.shownTab?.id,
+            initialQuery: "https://example.com/first", commands: nil, isSourceAvailable: { _ in true }, dismiss: {})
+        let host = NSHostingView(
+            rootView: BrowserPlatformCommandPaletteField(
+                model: model, presentation: .droppingFromBar, identifier: "address", focused: true
+            ).environment(\.browserAddressEdit, BrowserAddressEdit()))
+        host.frame = content.bounds
+        content.addSubview(host)
+        host.layoutSubtreeIfNeeded()
+        try await waitUntil("the address to take focus") { window.firstResponder is NSTextView }
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+
+        let address = "https://example.com/second"
+        model.followAddress(address)
+        await model.waitForPendingResults()
+        XCTAssertEqual(editor.string, address)
+        XCTAssertEqual(model.query, address)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 0, length: address.utf16.count))
+        XCTAssertFalse(model.requestedResults)
+    }
+
     func testBackgroundSelectionClearsOnlyItsOwnEditor() throws {
         let front = makeWindow()
         let background = makeWindow()

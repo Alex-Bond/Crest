@@ -504,6 +504,8 @@ final class BrowserCommandPaletteModel {
         guard isUntouched, !requestedResults else { return }
         narrowed(keeping: address)
         selectAddress?()
+        // The editor reports the replacement as it does a person's edit.
+        hideResults()
     }
 
     @discardableResult
