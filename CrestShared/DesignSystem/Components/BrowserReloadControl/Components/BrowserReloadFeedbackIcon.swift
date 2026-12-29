@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BrowserReloadFeedbackIcon: View {
+    // MARK: - Variables
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stopDegrees = 0.0
 
