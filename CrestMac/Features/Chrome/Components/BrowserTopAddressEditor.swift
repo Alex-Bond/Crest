@@ -50,6 +50,8 @@ struct BrowserTopAddressEditor<Summary: View>: View {
             .onChange(of: palette.map(ObjectIdentifier.init), initial: true) { _, _ in
                 update(palette)
             }
+            // The page can move on by itself while its address is open.
+            .onChange(of: address) { _, address in palette?.followAddress(address) }
     }
 
     // MARK: - Mutators

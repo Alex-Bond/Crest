@@ -203,7 +203,7 @@
             </AddressSwap>
         </button>
         {#if edit && !edit.closing}
-            <div class="address-editor" role="group" {@attach edit.focus()}>
+            <div class="address-editor" role="group" {@attach edit.focus()} {@attach edit.follows(address)}>
                 <SearchField model={edit.model} list={edit.list} embedded={false} inline {edit} />
             </div>
         {/if}

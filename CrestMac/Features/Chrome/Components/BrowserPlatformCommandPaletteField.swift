@@ -53,6 +53,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         model.replaceText = { [weak coordinator = coordinator] text in
             coordinator?.replaceText(text)
         }
+        model.selectAddress = { [weak coordinator = coordinator] in
+            coordinator?.selectAddress()
+        }
         return field
     }
 
@@ -289,6 +292,14 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
             }
         }
 
+        /// Replacing a long address leaves the field scrolled to its end.
+        func selectAddress() {
+            guard let editor = field?.currentEditor() as? NSTextView else { return }
+            editor.selectAll(nil)
+            editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
+            refreshSuffix()
+        }
+
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
             perform(selector, in: textView, modifiers: NSApp.currentEvent?.modifierFlags ?? [])
         }
@@ -353,10 +364,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 if let edit {
                     edit.escape(model)
                     if !edit.isClosing {
-                        textView.selectAll(nil)
-                        // Replacing a long draft leaves the field scrolled to its end.
-                        textView.scrollRangeToVisible(NSRange(location: 0, length: 0))
-                        refreshSuffix()
+                        selectAddress()
                     }
                     return true
                 }

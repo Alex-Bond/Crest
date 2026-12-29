@@ -95,6 +95,8 @@ final class BrowserCommandPaletteModel {
     @ObservationIgnored var applyCompletion: ((String, NSRange) -> Void)?
     /// Replaces the field's text, as entering or leaving a scope does.
     @ObservationIgnored var replaceText: ((String) -> Void)?
+    /// Selects the whole address, from its start.
+    @ObservationIgnored var selectAddress: (() -> Void)?
 
     /// The question the core is ranking off the main thread. Canceling it drops
     /// its answer, but the core still finishes it, so it stays here until then
@@ -127,8 +129,9 @@ final class BrowserCommandPaletteModel {
     /// nil.
     @ObservationIgnored private let pasteboard: String?
     /// What the field held when the palette opened: nothing for a new tab, or
-    /// the address of the page the window shows.
-    @ObservationIgnored let openedWith: String
+    /// the address of the page the window shows, which a field editing it in
+    /// place keeps up with.
+    @ObservationIgnored private(set) var openedWith: String
 
     private let suggestionDebounce: Duration
     private let fetchSuggestions: @Sendable (URL) async throws -> Data
@@ -486,6 +489,21 @@ final class BrowserCommandPaletteModel {
         activeScope = nil
         narrowed(keeping: openedWith)
         return true
+    }
+
+    /// Takes the page's new address as the one to go back to, and shows it
+    /// where the field still holds the old one and lists nothing. A draft or
+    /// an open list stays as it is.
+    func followAddress(_ address: String) {
+        guard !isClosed, isCompletionSourceAvailable, !address.isEmpty,
+            !address.utf16.elementsEqual(openedWith.utf16)
+        else { return }
+        let isUntouched =
+            query.utf16.elementsEqual(openedWith.utf16) && isUnscoped && !completionEditing.isComposing
+        openedWith = address
+        guard isUntouched, !requestedResults else { return }
+        narrowed(keeping: address)
+        selectAddress?()
     }
 
     @discardableResult

@@ -130,6 +130,46 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
         XCTAssertEqual(replacements, [address])
     }
 
+    func testAnOpenAddressFollowsItsPageUntilThePersonEditsIt() async {
+        let first = "https://example.com/first"
+        let second = "https://example.com/second"
+        let third = "https://example.com/third"
+        let tab = TabState.Seed(title: "Example", url: URL(string: first), placement: .current)
+        let space = makeSpace([tab])
+        let browser = BrowserStore(
+            seed: SessionState.Seed(spaces: [space]), showing: space.id, tabs: [space.id: tab.id])
+        var isAvailable = true
+        let model = BrowserCommandPaletteModel(
+            browser: browser, space: browser.spaceModel(space.id), selectedTabID: tab.id, initialQuery: first,
+            commands: nil, isSourceAvailable: { _ in isAvailable }, dismiss: {})
+        var replacements: [String] = []
+        var selections = 0
+        model.replaceText = { replacements.append($0) }
+        model.selectAddress = { selections += 1 }
+
+        model.followAddress(second)
+        XCTAssertEqual(model.query, second)
+        XCTAssertEqual(replacements, [second])
+        XCTAssertEqual(selections, 1)
+        XCTAssertFalse(model.requestedResults)
+        model.followAddress("")
+        XCTAssertEqual(model.query, second)
+
+        // A draft stays, and putting the address back gives the page's own.
+        model.updateCompletionEditing(text: "draft", selection: NSRange(location: 5, length: 0), isComposing: false)
+        await model.waitForPendingResults()
+        model.followAddress(third)
+        XCTAssertEqual(model.query, "draft")
+        XCTAssertTrue(model.restoreOpeningAddress())
+        XCTAssertEqual(model.query, third)
+
+        // Another tab's address is never this page's.
+        isAvailable = false
+        model.followAddress(first)
+        XCTAssertEqual(model.openedWith, third)
+        XCTAssertEqual(replacements, [second, third])
+    }
+
     func testReturnInAnEmptyTopFieldCannotOpenAnUnseenClipboardAddress() async {
         let tab = TabState.Seed(title: "Example", url: URL(string: "https://example.com/"), placement: .current)
         let space = makeSpace([tab])

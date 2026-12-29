@@ -135,8 +135,8 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private installingEntry: boolean;
     private committing: boolean;
     private revision: number;
-    /** What the field held as the palette opened, which Paste and Go is offered beside. */
-    private readonly openedWith: string;
+    /** What the field held as the palette opened, or its page's address since. Paste and Go is offered beside it. */
+    private openedWith: string;
     /** The clipboard's text as the palette opened, where Paste and Go offers it. */
     private pasteboard: string | null;
 
@@ -332,6 +332,17 @@ export class PaletteInteraction implements PaletteMovePerformer {
         if (this.text === this.openedWith && !this.provider && !this.scope) return false;
         this.unfilter(this.openedWith, true, true);
         return true;
+    }
+
+    /**
+     * Takes the page's new `address` as the one to go back to, and shows it
+     * where `replaces` allows and the field still holds the old one.
+     */
+    public followAddress(address: string, replaces: boolean): void {
+        if (this.closed || !address || address === this.openedWith) return;
+        const untouched = this.text === this.openedWith && !this.provider && !this.scope && !this.editor.isComposing;
+        this.openedWith = address;
+        if (replaces && untouched && this.field) this.unfilter(address, true, true);
     }
 
     /** Leaves narrowing and preserves the field's text. */

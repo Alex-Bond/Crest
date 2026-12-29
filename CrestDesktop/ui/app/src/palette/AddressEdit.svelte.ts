@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
 import type { TransitionConfig } from "svelte/transition";
@@ -42,6 +43,8 @@ export class AddressEdit {
     private phase = $state(EditPhase.editing);
     private results = $state(ResultPhase.hidden);
     private area: HTMLElement | null = null;
+    /** The page's address the field last showed at rest. */
+    private address: string | null = null;
     public cornerRadius = $state(0);
     public returning: Promise<void> | null = null;
 
@@ -108,6 +111,16 @@ export class AddressEdit {
         if (this.closing) return;
         this.cornerRadius = 0;
         this.results = ResultPhase.requested;
+    }
+
+    /** The page can move on by itself while its address is open. A draft or an open list stays as it is. */
+    public follows(address: string): Attachment<HTMLElement> {
+        return () =>
+            untrack(() => {
+                const moved = this.address !== null && this.address !== address;
+                this.address = address;
+                if (moved && !this.closing) this.model.followAddress(address, !this.revealed);
+            });
     }
 
     /** Dismissals play in reverse. Navigation and source changes discard the session directly. */
