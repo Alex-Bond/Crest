@@ -78,8 +78,8 @@ struct MobileLayoutPieceContext {
         MobileSelectedPageActionPort(browser: browser, pages: pages, spaceAccess: spaceAccess)
     }
 
-    var navigationPort: BrowserSidebarNavigationPort {
-        BrowserSidebarNavigationPort(pageActions: pageActions, browser: browser) { [openLibraryList] in
+    func navigationPort(running commands: MobileCommandActions?) -> BrowserSidebarNavigationPort {
+        BrowserSidebarNavigationPort(commands: commands, browser: browser) { [openLibraryList] in
             openLibraryList(.history)
         }
     }
