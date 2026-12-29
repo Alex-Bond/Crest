@@ -6,8 +6,9 @@ import SwiftUI
 struct BrowserReloadControl: View {
     // MARK: - Static Variables
 
-    /// The degrees of the turn before its last quarter, and that quarter.
+    /// The degrees of the turn before its last quarter.
     private static let leadingArc = 270.0
+    /// The turn's last quarter, where Stop can take over.
     private static let finalArc = 90.0
     /// How far short of a full turn the arrow fades out as Stop takes over.
     private static let handoffArc = 30.0
