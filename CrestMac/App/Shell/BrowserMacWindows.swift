@@ -97,6 +97,8 @@ final class BrowserMacWindows {
     /// The windows this launch opens, held back while first-run setup stands
     /// in front of them.
     private var heldLaunch: LaunchWindowPlan?
+    /// Where the windows of the last quit were, until this launch opens them.
+    private var launchFrames: [UUID: LaunchFrame] = [:]
 
     /// The window of the person's Spaces they are using: the key one, or the
     /// main one, or any.
@@ -341,19 +343,21 @@ final class BrowserMacWindows {
             try? JSONEncoder().encode(frames), forKey: Self.launchFramesKey)
     }
 
-    /// Use the snapshot only on the next launch. If a display moved or went
-    /// away, let AppKit adapt the autosaved frame to the new arrangement.
-    private func takeLaunchFrames() -> [UUID: LaunchFrame] {
+    /// Use the snapshot only on the next launch, whatever that launch opens.
+    /// If a display moved or went away, let AppKit adapt the autosaved frame
+    /// to the new arrangement.
+    private func takeLaunchFrames() {
         let defaults = BrowserLaunchEnvironment.current.deviceDefaults
-        guard let data = defaults.data(forKey: Self.launchFramesKey) else { return [:] }
+        guard let data = defaults.data(forKey: Self.launchFramesKey) else { return }
         defaults.removeObject(forKey: Self.launchFramesKey)
-        return (try? JSONDecoder().decode([UUID: LaunchFrame].self, from: data)) ?? [:]
+        launchFrames = (try? JSONDecoder().decode([UUID: LaunchFrame].self, from: data)) ?? [:]
     }
 
     /// Opens what the core says this launch opens: the windows the person
     /// left open, or first-run setup in front of them, which holds them back
     /// until it finishes. Private and Quick Windows are never restored.
     func openLaunchWindows(activation: BrowserMacWindowActivation = .key) {
+        takeLaunchFrames()
         guard
             let plan = try? application.browser.core.query(LaunchWindows(environment: application.launchEnvironment))
         else {
@@ -387,7 +391,8 @@ final class BrowserMacWindows {
         // person quits, so the next launch knows when this one ended while
         // they opened, and loads no tab again unless the person reopens them.
         _ = try? application.browser.core.send(BeginReopeningPages(reopens: reopens))
-        let frames = takeLaunchFrames()
+        let frames = launchFrames
+        launchFrames = [:]
         for id in plan.windowIDs {
             let isStartup = id == plan.startupWindowID
             var placement = isStartup ? place : nil
