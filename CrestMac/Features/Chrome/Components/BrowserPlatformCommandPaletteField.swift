@@ -35,7 +35,8 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
         field.cell?.isScrollable = true
         field.focusRingType = .none
         field.delegate = coordinator
-        field.setAccessibilityLabel(String(localized: "Command Palette"))
+        field.setAccessibilityLabel(
+            edit == nil ? String(localized: "Command Palette") : String(localized: "Address and search"))
         field.setAccessibilityIdentifier(identifier)
         field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         // The palette opens in place of an address field under the window's
