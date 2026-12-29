@@ -20,12 +20,15 @@ struct BrowserReloadFeedbackIcon: View {
     var body: some View {
         // The SF Symbol's arrowhead sits above the ring. Center the ring on
         // the pivot, then restore the symbol's original vertical alignment.
+        // Each symbol fades as a group of its own: glass still lit from a press
+        // draws a lone symbol solid until its opacity reaches zero.
         let ringOffset = pointSize * Self.ringOffsetShare
         ZStack {
             BrowserChromeSymbolLabel(systemName: "arrow.clockwise", pointSize: pointSize)
                 .offset(y: -ringOffset)
                 .rotationEffect(.degrees(degrees))
                 .offset(y: ringOffset)
+                .compositingGroup()
                 .opacity(showsStop ? 0 : 1)
 
             BrowserChromeSymbolLabel(systemName: "xmark", pointSize: pointSize)
@@ -42,6 +45,7 @@ struct BrowserReloadFeedbackIcon: View {
                     (showsStop ? CrestMotion.stopSettle : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
                     value: showsStop
                 )
+                .compositingGroup()
                 .opacity(showsStop ? 1 : 0)
                 .animation(
                     (showsStop ? CrestMotion.surface : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
