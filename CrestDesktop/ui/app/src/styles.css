@@ -5809,9 +5809,14 @@ embed.page-frame {
 }
 
 .palette-layer.address-results .palette-card.dropping {
-    clip-path: inset(0 0 var(--results-inset, 0) 0 round 0 0 var(--address-radius) var(--address-radius));
     border-radius: 0 0 var(--address-radius) var(--address-radius);
     outline: none;
+}
+
+/* The rows are clipped apart from the glass, which shrinks with them: a clip
+   on the card around both would leave the glass no page to blur. */
+.address-results .palette-reveal {
+    clip-path: inset(0 0 var(--results-inset, 0) 0 round 0 0 var(--address-radius) var(--address-radius));
 }
 
 .address-results .palette-glass {

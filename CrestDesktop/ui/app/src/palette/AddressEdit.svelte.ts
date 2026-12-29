@@ -231,14 +231,13 @@ export class AddressEdit {
     }
 
     /** Uncover the results downwards from the field without scaling their text. */
-    public static grow(_node: Element, edit: AddressEdit): TransitionConfig {
+    public static grow(node: HTMLElement, edit: AddressEdit): TransitionConfig {
         if (!edit.animation) return { duration: 0 };
         const { duration, easing } = Timed.of(motion.sidebarMorph);
         return {
             duration,
             easing,
-            css: (t) =>
-                `clip-path: inset(0 0 ${(1 - t) * 100}% 0 round 0 0 var(--address-radius) var(--address-radius))`,
+            tick: (t) => node.style.setProperty("--results-inset", (1 - t) * 100 + "%"),
         };
     }
 
