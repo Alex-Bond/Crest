@@ -2,6 +2,7 @@ import SwiftUI
 
 struct BrowserReloadFeedbackIcon: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var stopDegrees = 0.0
 
     let degrees: Double
     let showsStop: Bool
@@ -19,6 +20,14 @@ struct BrowserReloadFeedbackIcon: View {
                 .opacity(showsStop ? 0 : 1)
 
             BrowserChromeSymbolLabel(systemName: "xmark", pointSize: pointSize)
+                .rotationEffect(.degrees(stopDegrees))
+                .onChange(of: showsStop) {
+                    guard showsStop, !reduceMotion else { return }
+                    // A quarter-turn leaves the X upright without unwinding on exit.
+                    withAnimation(CrestMotion.stopSettle) {
+                        stopDegrees += 90
+                    }
+                }
                 .scaleEffect(showsStop ? 1 : CrestMotion.stopEntranceScale)
                 .animation(
                     (showsStop ? CrestMotion.stopSettle : CrestMotion.controlState).unlessReducingMotion(reduceMotion),

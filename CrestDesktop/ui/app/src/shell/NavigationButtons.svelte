@@ -76,7 +76,10 @@
             <span style:opacity={1 - reload.progress} style:transform={`rotate(${reload.rotation}deg)`}>
                 <SymbolIcon name="arrow.clockwise" size={glyphs.toolbar.size} />
             </span>
-            <span style:opacity={reload.stopOpacity.current} style:transform={`scale(${reload.stopScale.current})`}>
+            <span
+                style:opacity={reload.stopOpacity.current}
+                style:transform={`rotate(${reload.stopRotation.current}deg) scale(${reload.stopScale.current})`}
+            >
                 <SymbolIcon name="xmark" size={glyphs.toolbar.size} />
             </span>
         </span>
