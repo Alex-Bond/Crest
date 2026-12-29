@@ -28,7 +28,7 @@ struct BrowserSidebarListContext {
     var promotionNamespaces: [TabPlacement: Namespace.ID] = [:]
     /// What opening a tab means to the host. The rows decide *whether*; the
     /// host decides what appears.
-    let select: (UUID) -> Void
+    var select: (UUID) -> Void
     /// How a saved or pinned tab gets back to the page it was saved from, where
     /// the host offers it.
     var restoreSavedLocation: ((UUID) -> Void)? = nil
@@ -40,6 +40,9 @@ struct BrowserSidebarListContext {
     /// the list stands without the Space's title, the one thing that unfolds
     /// them.
     var alwaysShowsSavedTabs = false
+    /// What the Space's title offers, where the list stands without it and
+    /// the seam over the open tabs offers it instead.
+    var titleActions: BrowserSpaceHeaderActions?
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -78,6 +81,12 @@ struct BrowserSidebarListContext {
         pageAccess.isSharingTab(runtimeAssignment(of: tabID))
     }
 
+    /// The Peek the tab shows on its icon in this window: an open one, or one
+    /// whose icon is still leaving. Reading it observes the window's Peeks.
+    @MainActor func tabPeek(of tabID: UUID) -> BrowserTabPeek? {
+        pageAccess.tabPeek(runtimeAssignment(of: tabID))
+    }
+
     /// Whether the tab's page takes part in tab sharing: shared by another
     /// page, or sharing another tab with the site it shows.
     @MainActor func takesPartInTabSharing(_ tabID: UUID) -> Bool {
@@ -88,6 +97,18 @@ struct BrowserSidebarListContext {
     /// Whether the window shows this Space, unlocked, so its rows may act.
     @MainActor var isCurrentAndUnlocked: Bool {
         isCurrent(assignment)
+    }
+
+    /// Whether the rows pick as they are tapped now, each with a circle at its
+    /// end. Reading it observes which Space the window shows only while the
+    /// window picks.
+    @MainActor var isPicking: Bool {
+        capabilities.picksByTapping && browser.tabMultiSelection.isPicking && window.shownSpaceID == space.id
+    }
+
+    /// Whether the rows pick now and `item` is among what is picked.
+    @MainActor func picks(_ item: BrowserSelectionItemID) -> Bool {
+        isPicking && browser.tabMultiSelection.contains(item)
     }
 
     /// Whether the window shows the Space `assignment` names, or the rows act
@@ -112,6 +133,16 @@ struct BrowserSidebarListContext {
     }
 
     // MARK: - Actions - Tabs
+
+    /// What a tap on the tab does: it opens the tab, or picks it or lets go of
+    /// it, with the rest of its split, while the rows pick.
+    @MainActor func press(_ tabID: UUID) {
+        if isPicking {
+            BrowserSidebarPicks.press(.tab(tabID), in: self)
+        } else {
+            select(tabID)
+        }
+    }
 
     /// Whether the rows show the tab as the one on show: the window shows it,
     /// or, for rows that act as though the window showed their Space, it is
@@ -150,7 +181,7 @@ struct BrowserSidebarListContext {
 
     /// The color the tab's page declares for itself, when it declares one.
     /// Reading it observes the page's theme.
-    @MainActor func siteThemeAccent(of tabID: UUID) -> BrowserTabIconAccent? {
+    @MainActor func siteThemeAccent(of tabID: UUID) -> TabIconAccent? {
         pageAccess.siteThemeIconAccent(runtimeAssignment(of: tabID))
     }
 
@@ -170,10 +201,10 @@ struct BrowserSidebarListContext {
         unload([tabID])
     }
 
-    /// Unloads the tabs together, so their pages are asked once whether they
-    /// may go.
+    /// Puts the pages of saved or pinned tabs away together, so they are asked
+    /// once whether they may go.
     @MainActor func unload(_ tabIDs: [UUID]) {
-        pageAccess.unloadPages(tabIDs, assignment) {}
+        browser.putAwayTabs(tabIDs, matching: assignment)
     }
 
     @MainActor func pullNewIcon(_ tabID: UUID) {
@@ -194,5 +225,6 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
             && lhs.actsAsShown == rhs.actsAsShown && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
+            && (lhs.titleActions == nil) == (rhs.titleActions == nil)
     }
 }

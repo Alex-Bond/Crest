@@ -31,6 +31,28 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     #endregion
 
+    #region Actions - Parting
+
+    /// The items in the parts a side draws them in: from the first that
+    /// `pages` with the Space to the last, whatever stands beside either on
+    /// its line paging with it, under its head and over its foot. A side
+    /// where none does is all head.
+    public LayoutEdgeParts Parts(Func<LayoutItem, bool> pages) {
+        IReadOnlyList<LayoutItem> all = [.. items];
+        var (first, last) = (all.TakeWhile(item => !pages(item)).Count(), all.Count - 1 - all.Reverse().TakeWhile(item => !pages(item)).Count());
+        if (first == all.Count) return new([], all, [], [], []);
+        var start = 0;
+        foreach (var line in Placed()) {
+            var end = start + line.Count - 1;
+            if (first >= start && first <= end) first = start;
+            if (last >= start && last <= end) last = end;
+            start = end + 1;
+        }
+        return new([], [.. all.Take(first)], [.. all.Skip(first).Take(last + 1 - first)], [.. all.Skip(last + 1)], []);
+    }
+
+    #endregion
+
     #region Actions - Starting
 
     /// The items that start a line.
@@ -74,7 +96,7 @@ internal sealed class LayoutSideColumn(IReadOnlyList<LayoutItem> items, int colu
 
     private LayoutColumnBlock Block(IReadOnlyList<Place> line, LayoutColumnFacts facts) {
         if (line[0].Item is LayoutRow row) {
-            var count = Math.Max(1, row.Pieces().Count());
+            var count = Math.Max(1, row.Pieces().Sum(piece => piece.Component.RailCells));
             var height = inRail ? LayoutPieceKind.Span(count) : LayoutPieceKind.RowPoints;
             return new([new(row.Id, line[0].First, line[0].Columns, height, Grows: false)], IsRow: true, height, height, Grows: false,
                 IsBand(line), Weight: 1);

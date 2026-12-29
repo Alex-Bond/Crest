@@ -13,13 +13,14 @@ struct BrowserQuickWindowAddressControl: View {
     @Binding var addressText: String
     @Binding var isAddressEditing: Bool
     let addressFocusRequest: Int
-    let commandSurfaceNamespace: Namespace.ID
     let commandPaletteHandoff: BrowserCommandPaletteHandoff
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(BrowserChromeState.self) private var chrome: BrowserChromeState?
     @Environment(\.browserMacWindows) private var windows
+    /// What the core last said of the page's commands.
+    @State private var commandReadings = BrowserCommandReadingsCache()
 
     var body: some View {
         HStack(spacing: 7) {
@@ -28,6 +29,7 @@ struct BrowserQuickWindowAddressControl: View {
                 spaces: model.availableSpaceModels.map(\.identity),
                 selectSpace: model.selectSpace
             )
+            .environment(\.browserWindowCommands, windowCommands)
             BrowserQuickWindowAddressSecurityIcon(
                 isSecure: model.page?.live.security.isSecure == true
             )
@@ -96,9 +98,11 @@ struct BrowserQuickWindowAddressControl: View {
     private var windowCommands: BrowserWindowCommands? {
         guard let chrome, let pages = model.pages, let page = model.page else { return nil }
         return BrowserWindowCommands(
-            actions: BrowserCommandActions(
-                browser: model.browser, pages: pages, chrome: chrome, windows: windows,
-                targetWindowID: model.presentedRequest.targetWindowID, quickWindowPage: page),
+            actions: commandReadings.reading(
+                for: BrowserCommandActions(
+                    browser: model.browser, pages: pages, chrome: chrome, windows: windows,
+                    isInBrowserWindow: false, targetWindowID: model.presentedRequest.targetWindowID,
+                    quickWindowPage: page, windowsInFront: [.quickWindow])),
             shortcuts: nil)
     }
 

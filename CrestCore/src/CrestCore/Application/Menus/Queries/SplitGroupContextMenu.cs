@@ -12,6 +12,8 @@ public sealed record SplitGroupContextMenu(Guid WorkspaceId, Guid WindowId, Guid
     internal override MenuAnswer Answer(CrestApp app) {
         if (SplitGroupMenuSubject.Of(app, WorkspaceId, WindowId, SpaceId, GroupId, Surface) is not { } subject) return new([]);
         return new MenuBuilder()
+            .Add(SplitGroupMenuAction.Select.Row(subject))
+            .Separator()
             .Add(SplitGroupMenuAction.Rename.Row(subject))
             .Add(SplitGroupMenuAction.ChangeIcon.Row(subject))
             .Add(SplitGroupMenuAction.ChangeColor.Row(subject))

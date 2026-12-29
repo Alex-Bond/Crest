@@ -133,6 +133,7 @@ internal static partial class StoredSessionCodec {
         public const string Palette = "palette";
         public const string PaletteGradients = "paletteGradients";
         public const string ParentId = "parentID";
+        public const string PausesVideoOnPictureInPictureClose = "pausesVideoOnPictureInPictureClose";
         public const string PinnedTabsAfterClosing = "pinnedTabsAfterClosing";
         public const string Placement = "placement";
         public const string PositionModifiedAt = "positionModifiedAt";
@@ -148,6 +149,7 @@ internal static partial class StoredSessionCodec {
         public const string Reason = "reason";
         public const string Red = "red";
         public const string RenderingVersion = "renderingVersion";
+        public const string ReopensLoadedTabs = "reopensLoadedTabs";
         public const string ResourceId = "resourceID";
         public const string SavedTabFaviconReturnsToSavedUrl = "savedTabFaviconReturnsToSavedURL";
         public const string SavedTabsAfterClosing = "savedTabsAfterClosing";
@@ -277,6 +279,9 @@ internal static partial class StoredSessionCodec {
         long whole = Math.DivRem((date - ReferenceEpoch).Ticks, TimeSpan.TicksPerSecond, out long remainder);
         return whole + remainder / (double)TimeSpan.TicksPerSecond;
     }
+
+    /// `date` as the session stores it, so the next load reads the same value.
+    internal static DateTimeOffset Stamp(DateTimeOffset date) => Date(Seconds(date));
 
     /// An edit clock. One the domain wrote is whole milliseconds and takes Swift's
     /// own arithmetic, so both sides agree to the bit and repair cannot invent an

@@ -84,10 +84,7 @@ final class BrowserMacExternalOpening {
             let model = application.windowCoordinator.existingModel(for: request.id),
             model.browser.spaceModel(matching: assignment) != nil
         else { return }
-        BrowserCommandActions(
-            browser: model.browser, pages: model.pages, chrome: model.chrome, windows: windows,
-            spaceAccess: application.spaceAccess, targetWindowID: model.id
-        ).openLocalDocuments(urls, in: assignment)
+        if model.pages.openLocalDocuments(urls, in: assignment) { model.chrome.dismissCommandPalette() }
         present(request)
     }
 
@@ -123,10 +120,10 @@ final class BrowserMacExternalOpening {
         return model == nil ? nil : request
     }
 
-    /// Brings the window `request` names forward, opening it when it is not
-    /// open, and the app with it.
+    /// Brings the window `request` names forward, opening it on what was just
+    /// put in it when it is not open, and the app with it.
     private func present(_ request: BrowserMacWindowRequest) {
-        windows.open(request, activation: .key)
+        windows.open(request, activation: .key, showsItsTab: true)
         NSApp.activate(ignoringOtherApps: true)
     }
 }

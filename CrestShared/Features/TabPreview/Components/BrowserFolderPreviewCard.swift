@@ -76,7 +76,7 @@ struct BrowserFolderPreviewCard: View {
         // keeps. The rows keep that inset and half their separation inside
         // their own frames.
         let separation = BrowserSidebarDensity.current.rowSeparation(
-            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders == .all)
+            hasBorders: BrowserDeviceAppearanceStore.shared.tabs.borders.bordersEveryTab)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: BrowserSidebarMetrics.layerInset) {
                 BrowserFolderPreviewSearchField(text: $query, isFocused: $isSearchFocused) { open(matches.first) }
@@ -113,7 +113,7 @@ struct BrowserFolderPreviewCard: View {
     /// "…", which opens the folder's menu beside the search.
     private func moreMenu(_ menu: BrowserSidebarMenu) -> some View {
         let side = capabilities.tabRowHeight(
-            tabScale: BrowserDeviceAppearanceStore.shared.tabScale, dynamicTypeSize: dynamicTypeSize)
+            tabScale: BrowserDeviceAppearanceStore.shared.tabSize, dynamicTypeSize: dynamicTypeSize)
         return Menu {
             menu
         } label: {

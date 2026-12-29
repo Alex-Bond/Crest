@@ -5,12 +5,16 @@ using CrestCore.Contracts;
 
 using Xunit;
 
+using static CrestCore.Tests.JournalContractFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// What a synced field a later build added keeps where an earlier build could
 /// not hold it, in a session that build saved and in a copy it wrote, and how
 /// a later build clears one.
-public sealed partial class BrowserContractsTests {
+public sealed class AddedFieldSyncTests {
     #region Actions - Tests
 
     /// An earlier build kept a group's Tidy mark in its journal, as it keeps
@@ -44,7 +48,7 @@ public sealed partial class BrowserContractsTests {
         app.SettleSync();
         app.Send(new MergeSyncRecords([.. Pending(peer.Journal).Select(Cloud)]));
 
-        var stored = StoredSessionCodec.DecodeSession(StoredCore(StoredParts(directory.File))).Spaces.Single();
+        var stored = StoredSessionCodec.DecodeSession(StoredCore(StoredParts(directory))).Spaces.Single();
         var restored = Assert.Single(stored.Folders);
         Assert.Equal((folder, "Reading list", true, true), (restored.Id, restored.Title, restored.IsCollapsed, restored.MadeByTidy));
         Assert.Equal([first, second], stored.Tabs.Where(tab => tab.FolderId == folder).Select(tab => tab.Id));

@@ -8,14 +8,14 @@ import Foundation
 struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     // MARK: - Variables
 
-    static let archive = BrowserUtilitySurface(core: .archive)
-    static let history = BrowserUtilitySurface(core: .history)
-    static let downloads = BrowserUtilitySurface(core: .downloads)
+    static let archive = BrowserUtilitySurface(core: .archive, command: .showArchive, turns: .archive)
+    static let history = BrowserUtilitySurface(core: .history, command: .showHistory, turns: .history)
+    static let downloads = BrowserUtilitySurface(core: .downloads, command: .showDownloads, turns: .downloads)
 
     /// Everything the Space keeps on one timeline: its archive, its history
     /// and its downloads.
     static let library = BrowserUtilitySurface(
-        core: .library,
+        core: .library, command: .toggleLibrary, turns: .library,
         sources: [archive, history, downloads]
     )
 
@@ -31,6 +31,13 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     /// The core's surface, which answers what the list shows.
     let core: UtilitySurface
 
+    /// The command that shows the surface, or puts it away while it shows.
+    /// The Library's puts it away whichever of its views it shows.
+    let command: BrowserCommand
+
+    /// What a window says is on while it shows the surface.
+    let turns: CommandSwitch
+
     /// The other surfaces whose items this one lists, besides any of its own.
     private let sources: [BrowserUtilitySurface]
 
@@ -44,24 +51,27 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     var libraryViewTitle: LocalizedStringResource { core.libraryViewTitle }
     var filterLabel: LocalizedStringResource { core.filterLabel }
 
-    /// The filters the surface's menu offers, everything first.
-    var filters: [UtilityFilter] { core.filters }
-
-    /// The filter menu also offers to clear the Space's history.
-    var clearsHistory: Bool { core.clearsHistory }
-
     /// Whether the surface gathers the other lists, so its rows mark which
     /// kind of record each is.
     var mixesRecords: Bool { core.gathersLists }
 
     // MARK: - Initializers
 
-    private init(core: UtilitySurface, sources: [BrowserUtilitySurface] = []) {
+    private init(
+        core: UtilitySurface, command: BrowserCommand, turns: CommandSwitch, sources: [BrowserUtilitySurface] = []
+    ) {
         self.core = core
+        self.command = command
+        self.turns = turns
         self.sources = sources
     }
 
     // MARK: - Actions - Lookup
+
+    /// The surface that shows the core's `core`.
+    static func of(_ core: UtilitySurface) -> BrowserUtilitySurface? {
+        libraryViews.first { $0.core == core }
+    }
 
     /// Whether this surface lists `list`'s items: its own, or a source's.
     func reads(_ list: BrowserUtilitySurface) -> Bool {
@@ -74,12 +84,6 @@ struct BrowserUtilitySurface: Hashable, Identifiable, Sendable {
     /// Space's crest, in the core's words.
     func searchPrompt(in spaceName: String) -> String {
         String(format: String(localized: core.spaceSearchPromptFormat), locale: .current, spaceName)
-    }
-
-    /// `filter` when this surface offers it, and otherwise the filter that
-    /// shows everything, as the core reads it.
-    func offered(_ filter: UtilityFilter) -> UtilityFilter {
-        filters.contains(filter) ? filter : .everything
     }
 
     // MARK: - Actions - Equality

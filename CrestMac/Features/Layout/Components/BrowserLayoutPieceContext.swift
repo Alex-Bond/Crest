@@ -25,8 +25,8 @@ struct BrowserLayoutPieceContext {
     let spaceSelector: BrowserLayoutPlatePresentation
     /// Whether the region's Extensions list stands open.
     let extensionsList: BrowserLayoutPlatePresentation
-    /// The editor the pieces are edited in, or nil outside it.
-    private(set) var editor: BrowserLayoutEditorContext?
+    /// Whether the pieces stand in the layout editor and it takes changes.
+    private(set) var takesChanges = false
     /// Whether the pieces are drawn in the layout editor, where they stand
     /// for the controls rather than act.
     private(set) var isInEditor = false
@@ -36,10 +36,11 @@ struct BrowserLayoutPieceContext {
 
     // MARK: - Actions - Editing
 
-    /// The context with every piece editable in `editor`.
-    func editing(_ editor: BrowserLayoutEditorContext?) -> Self {
+    /// The context with every piece in the editor, which `takesChanges` or
+    /// only shows the layout.
+    func editing(takesChanges: Bool) -> Self {
         var context = self
-        context.editor = editor
+        context.takesChanges = takesChanges
         context.isInEditor = true
         return context
     }
@@ -105,6 +106,13 @@ struct BrowserLayoutPieceContext {
         return BrowserEngineLayoutExtensions.pinCount(in: space, page: page(shownIn: space), browser: model.browser)
     }
 
+    /// Whether the Space the pieces show has extensions to list: not while it
+    /// is locked, nor on an engine that runs none.
+    @MainActor var listsExtensions: Bool {
+        guard let space, !isSpaceLocked else { return false }
+        return BrowserEngineExtensionsList.offers(space, page: page(shownIn: space), browser: model.browser)
+    }
+
     /// The widget in front of the deck of `runtime`, which a piece of `kind`
     /// shows across a bar or down a rail, and which a private window never
     /// shows.
@@ -116,11 +124,18 @@ struct BrowserLayoutPieceContext {
         return instances.first { $0.id == runtime.carouselSelection } ?? instances.first
     }
 
+    /// Whether a list the address field's `button` opens is out over the
+    /// page: the extensions, or the new files where they pile on it.
+    @MainActor func showsList(of button: LayoutHeldButton) -> Bool {
+        button.command == .listExtensions
+            ? extensionsList.phase.isListed : button.id == plan.newFilesCarrier && libraryFlyout.isInUse
+    }
+
     /// The context for a piece lifted off the layout, which draws as it
     /// stands in the editor but is not itself editable.
     var lifted: Self {
         var context = self
-        context.editor = nil
+        context.takesChanges = false
         context.isInEditor = true
         return context
     }

@@ -150,6 +150,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         );
     }
 
+    public showSiteDataNotice(action: Actions.ShowSiteDataNotice): void {
+        WindowNotices.shared.postSiteData(action.category, action.cleared);
+    }
+
     // #endregion
 
     // #region Actions - Parts a Quick Window Lacks
@@ -172,8 +176,6 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public clearSidebarSelection(_action: Actions.ClearSidebarSelection): void {}
 
-    public confirmClearHistory(_action: Actions.ConfirmClearHistory): void {}
-
     public confirmDeleteFolder(_action: Actions.ConfirmDeleteFolder): void {}
 
     public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {}
@@ -186,19 +188,29 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {}
 
-    public editSpaceCrest(_action: Actions.EditSpaceCrest): void {}
-
     public findNextInPage(_action: Actions.FindNextInPage): void {}
 
     public findPreviousInPage(_action: Actions.FindPreviousInPage): void {}
 
     public offerClearUndo(_action: Actions.OfferClearUndo): void {}
 
+    public announceFinishedDownload(_action: Actions.AnnounceFinishedDownload): void {}
+
     public openDownloadFile(_action: Actions.OpenDownloadFile): void {}
 
     public openLinkInPeek(_action: Actions.OpenLinkInPeek): void {}
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {}
+
+    public dismissPalette(_action: Actions.DismissPalette): void {}
+
+    public closePeek(_action: Actions.ClosePeek): void {}
+
+    public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
+
+    public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
     public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {}
 
@@ -246,13 +258,21 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public togglePageOnly(_action: Actions.TogglePageOnly): void {}
 
-    public toggleUtility(_action: Actions.ToggleUtility): void {}
+    public toggleLibrary(_action: Actions.ToggleLibrary): void {}
 
-    public prepareTabDismissal(_action: Actions.PrepareTabDismissal): void {}
+    public presentSiteControls(_action: Actions.PresentSiteControls): void {}
+
+    public presentExtensions(_action: Actions.PresentExtensions): void {}
+
+    public toggleUtility(_action: Actions.ToggleUtility): void {}
 
     public returnHostTabToSavedAddress(_action: Actions.ReturnHostTabToSavedAddress): void {}
 
     public unloadHostTabs(_action: Actions.UnloadHostTabs): void {}
+
+    public loadHostTab(_action: Actions.LoadHostTab): void {}
+
+    public reloadHostTab(_action: Actions.ReloadHostTab): void {}
 
     public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
 

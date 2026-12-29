@@ -4,12 +4,16 @@ using CrestCore.Domain;
 
 using Xunit;
 
+using static CrestCore.Tests.PageFixtures;
+using static CrestCore.Tests.SessionFixtures;
+using static CrestCore.Tests.StorageFixtures;
+
 namespace CrestCore.Tests;
 
 /// Which engine a site's pages open on: the device store keeps the choices
 /// made in the persistent session, every other Space's choices live in
 /// memory, and a tab's page opens on the engine chosen for its site.
-public sealed partial class BrowserContractsTests {
+public sealed class SiteEngineTests {
     [Fact]
     public void AnEnginePreferenceSurvivesRelaunchAndAnUnavailableEngineWithoutStartingIt() {
         using var directory = new StorageDirectory();
@@ -44,12 +48,6 @@ public sealed partial class BrowserContractsTests {
     }
 
     private static SiteOrigin? Origin(TabState tab) => tab.Url is { } url ? new WebAddress(url).Origin : null;
-
-    /// The engine of the `CreatePage` that opened `page`, by the binding that ran it.
-    private static EngineKind CreatedOn(Guid page, RecordingEngine chromium, RecordingEngine webKit) =>
-        chromium.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.Chromium
-        : webKit.Commands.OfType<CreatePage>().Any(command => command.PageId == page) ? EngineKind.WebKit
-        : throw new InvalidOperationException("No engine created the page.");
 
     [Fact]
     public void APageAnotherPageOpensRunsOnItsOpenersEngineWhateverItsSiteAndOnlyThePersonMovesIt() {
@@ -110,6 +108,35 @@ public sealed partial class BrowserContractsTests {
         app.Send(new ReleasePage(peek, KeepsState: false));
         app.Send(new OpenPage(orphaned, workspace, space, null, window, TransientPresentation.Peek, OpenerPageId: peek));
         Assert.All(new[] { typed, orphaned }, page => Assert.Equal(EngineKind.Chromium, CreatedOn(page, chromiumBinding, webKitBinding)));
+    }
+
+    [Fact]
+    public void AReloadStaysOnTheEngineARedirectLeftThePageOn() {
+        var session = TwoSpaceSession();
+        var space = SpaceId(session["spaces"]![0]!);
+        using var app = new CrestApp();
+        var (chromiumBinding, webKitBinding) = (new RecordingEngine(), new RecordingEngine());
+        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true),
+            chromiumBinding.Run);
+        app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: false), webKitBinding.Run);
+        var workspace = TestWorkspaces.Open(app, session);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        const string typed = "https://race.example/", landed = "https://play.race.example/";
+        app.Send(new ChooseSiteEngine(space, new WebAddress(landed).Origin!, EngineKind.WebKit));
+
+        // The address has no choice of its own, and its redirect lands on a site that does.
+        var (_, page) = LiveTab(app, chromium, workspace, window, space, typed);
+        app.Report(chromium, new NavigationStarted(page, typed, SameDocument: false));
+        app.Report(chromium, new NavigationCommitted(page, landed, SameDocument: false));
+
+        // The person signed in there, so a reload keeps the page where its cookies are.
+        app.Report(chromium, new NavigationStarted(page, landed, SameDocument: false));
+        Assert.DoesNotContain(webKitBinding.Commands, command => command is CreatePage);
+
+        // Another page of the site is a new navigation, which follows the choice.
+        app.Report(chromium, new NavigationStarted(page, landed + "profile", SameDocument: false));
+        Assert.Equal(page, Assert.IsType<CreatePage>(webKitBinding.Commands[^1]).PageId);
     }
 
     [Fact]

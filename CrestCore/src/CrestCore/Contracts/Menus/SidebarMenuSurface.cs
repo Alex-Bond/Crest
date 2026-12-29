@@ -1,12 +1,11 @@
 namespace CrestCore.Contracts;
 
 /// What the surface that shows a sidebar menu can do for its rows, which only
-/// the platform knows. A surface that says nothing edits names, icons and
-/// colors in place, picks items for the sidebar's selection where the
-/// platform's menus select, and has room for every pin the session takes.
-/// `PinnedRoom` is how many more pinned tabs the window's layout has room
-/// for, or null when it sets no limit of its own.
-public sealed record SidebarMenuSurface(bool EditsInPlace = true, bool SelectsItems = true, int? PinnedRoom = null) {
+/// the platform knows. A surface that says nothing picks items for the
+/// sidebar's selection where the platform's menus select. One that
+/// `PicksByTapping` picks them in a mode of its own, which a menu's Select
+/// starts.
+public sealed record SidebarMenuSurface(bool SelectsItems = true, bool PicksByTapping = false) {
     #region Static Variables
 
     /// A surface that does everything, as a row or a choice that names none.
@@ -14,10 +13,13 @@ public sealed record SidebarMenuSurface(bool EditsInPlace = true, bool SelectsIt
 
     #endregion
 
-    #region Actions - Pins
+    #region Variables
 
-    /// Whether the window has room for `count` more pinned tabs.
-    internal bool HasRoom(int count) => PinnedRoom is not { } room || count <= room;
+    /// Whether its menus add items to the sidebar's selection, one or all.
+    internal bool AddsToSelection => SelectsItems && !PicksByTapping;
+
+    /// Whether its menus start picking by tapping, from the item they are of.
+    internal bool StartsPicking => SelectsItems && PicksByTapping;
 
     #endregion
 }

@@ -13,8 +13,11 @@ struct BrowserSidebarMenuHost {
     let assignment: BrowserSpaceRuntimeAssignment
     let direction: InterfaceLayoutDirection
     let allowsMultiSelection: Bool
+    /// Whether the sidebar picks in a mode of its own, which the menu's Select
+    /// starts, rather than with keys.
+    let picksByTapping: Bool
     let sidebarInteraction: BrowserSidebarInteractionState?
-    let editing: BrowserSidebarMenuEditing?
+    let editing: BrowserSidebarMenuEditing
     /// Asks before a folder goes with what it holds.
     let confirmDeletion: (() -> Void)?
 
@@ -22,13 +25,15 @@ struct BrowserSidebarMenuHost {
 
     init(
         context: BrowserSidebarListContext, assignment: BrowserSpaceRuntimeAssignment, layoutDirection: LayoutDirection,
-        allowsMultiSelection: Bool, sidebarInteraction: BrowserSidebarInteractionState?,
-        editing: BrowserSidebarMenuEditing?, confirmDeletion: (() -> Void)?
+        allowsMultiSelection: Bool, picksByTapping: Bool = false,
+        sidebarInteraction: BrowserSidebarInteractionState?, editing: BrowserSidebarMenuEditing,
+        confirmDeletion: (() -> Void)?
     ) {
         self.context = context
         self.assignment = assignment
         direction = layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
         self.allowsMultiSelection = allowsMultiSelection
+        self.picksByTapping = picksByTapping
         self.sidebarInteraction = sidebarInteraction
         self.editing = editing
         self.confirmDeletion = confirmDeletion
@@ -38,17 +43,16 @@ struct BrowserSidebarMenuHost {
 
     /// What the core leaves out or dims because this surface can't do it.
     var surface: SidebarMenuSurface {
-        SidebarMenuSurface(
-            editsInPlace: editing != nil, selectsItems: allowsMultiSelection,
-            pinnedRoom: context.browser.pinnedTabsRoom(in: context.space))
+        SidebarMenuSurface(selectsItems: allowsMultiSelection, picksByTapping: picksByTapping)
     }
 
     /// The menu of `subject`, or of the window's selection while it holds it.
-    /// The core's answer is a value, so the menu observes the session and the
-    /// pages it was made from.
+    /// The core's answer is a value, so the menu observes the session, the
+    /// window's room for pins and the pages it was made from.
     func rows(for subject: BrowserSidebarMenuSubject) -> [MenuRow] {
         let browser = context.browser
         _ = browser.sessionRevision
+        _ = browser.windowModel?.pinnedRoom
         _ = context.pageAccess.residencyRevision()
         guard allowsMultiSelection, browser.selectedSpaceID == assignment.spaceID,
             let item = subject.item, let picks = BrowserSidebarSelection.picks(for: item, in: browser)

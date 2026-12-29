@@ -14,6 +14,7 @@ struct BrowserLayoutSpaceSelectorRenderer: BrowserLayoutComponentRenderer {
         BrowserLayoutSpaceSelector(
             browser: context.model.browser, space: context.space, form: slot.form,
             presentation: context.spaceSelector, selectSpace: context.sidebar.selectSpace, swipe: context.swipe,
+            cellCrest: slot.piece.crestSize(from: BrowserLayoutPlan.railCrest),
             isStill: context.isInEditor || context.isBeside)
     }
 

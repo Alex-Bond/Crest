@@ -30,7 +30,6 @@
         tabId,
         pages,
         passive,
-        developerToolbarInAddressBar,
         card,
     }: {
         host: CardHost;
@@ -38,7 +37,6 @@
         tabId: string;
         pages: readonly PageState[];
         passive: boolean;
-        developerToolbarInAddressBar: boolean;
         card: ColumnCard;
     } = $props();
 
@@ -69,6 +67,7 @@
         <SettingsView
             session={host.session}
             menus={host.menus}
+            commands={host.commands}
             {tabId}
             spaces={host.spaces}
             shownSpace={space}
@@ -103,7 +102,7 @@
 
 {#snippet failure()}
     {#if model.failure}
-        <PageFailureView subject={model.failure} {passive} />
+        <PageFailureView subject={model.failure} {passive} keysActHere={card.focused} />
     {/if}
 {/snippet}
 
@@ -131,7 +130,6 @@
     commands={host.commands.context}
     showsFailure={!!model.failure}
     developerFailure={model.developerFailure}
-    {developerToolbarInAddressBar}
     {passive}
     focused={card.focused}
     transition={card.transition}
@@ -154,7 +152,7 @@
             <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
         {/if}
         {#if model.findSession}
-            <FindBar session={model.findSession} />
+            <FindBar session={model.findSession} keysActHere={card.focused} />
         {/if}
         <LinkHoverPreview hover={model.linkHover} />
         {#if model.elementPicker}
@@ -172,7 +170,7 @@
         width: 100%;
         overflow: hidden;
         border: 0;
-        background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+        background: var(--crest-canvas);
         color: var(--crest-display-ink);
         cursor: pointer;
     }
@@ -189,7 +187,7 @@
     .mirrored-page::after {
         position: absolute;
         inset: 0;
-        background: light-dark(var(--crest-material-ultra-thin-light), var(--crest-material-ultra-thin-dark));
+        background: var(--crest-material-ultra-thin);
         content: "";
     }
 

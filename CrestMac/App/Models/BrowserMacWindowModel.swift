@@ -1,6 +1,5 @@
 import AppKit
 import Observation
-import SwiftUI
 
 @Observable
 @MainActor
@@ -18,6 +17,8 @@ final class BrowserMacWindowModel {
     /// asked for asks the pages its engine opened there, which close with the
     /// extension's window.
     let closeGate: BrowserWindowCloseGate
+    /// Does what the core asks of the window, from the moment it opens.
+    @ObservationIgnored private(set) var performer: BrowserMacActionPerformer?
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored var tearOffPlacement: BrowserMacTabTearOffPlacement?
 
@@ -33,26 +34,6 @@ final class BrowserMacWindowModel {
         self.pages = pages
         self.transientBrowsing = transientBrowsing
         self.windowState = windowState
-        // Page commands act on a Peek only once it opens, not while its link
-        // is still being dragged.
-        // A Peek opened over a pinned tab a group shares belongs to the Space
-        // it opened in, so another Space showing that tab doesn't show it.
-        pages.isPeekOpen = { [weak transientBrowsing, weak browser] request in
-            guard let browser, request.isSelected(in: browser) else { return false }
-            return transientBrowsing?.presentationPhase(for: request) == .committed
-        }
-        // Closes as the Peek's own Close button does: back into its link,
-        // where the card removes itself once it lands, or with Reduce Motion
-        // a fade.
-        pages.dismissPeek = { [weak transientBrowsing] request in
-            let reducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            withAnimation(CrestMotion.peekDismissal.unlessReducingMotion(reducesMotion)) {
-                if !reducesMotion, transientBrowsing?.closePeekIntoSource(request) == true { return }
-                _ = transientBrowsing?.dismissPeek(request)
-            }
-        }
-        pages.peekRequests = { [weak transientBrowsing] in transientBrowsing?.peekRequests ?? [] }
-        pages.removePeek = { [weak transientBrowsing] in transientBrowsing?.dismissPeek($0) }
         let extensionPages =
             request.extensionSpaceID == nil ? nil : ExtensionPages(core: browser.core, windowID: browser.windowID)
         closeGate = BrowserWindowCloseGate(core: browser.core) { [windowID = browser.windowID] in
@@ -60,6 +41,20 @@ final class BrowserMacWindowModel {
             return PrepareToCloseWindows(requestID: UUID(), windowIDs: [windowID])
         }
         chrome = BrowserChromeState(sidebarIsPresented: windowState.sidebarIsPresented ?? true)
+    }
+}
+
+// MARK: - Actions
+
+extension BrowserMacWindowModel {
+    /// Has the window do what the core asks of it, opening others among
+    /// `windows`.
+    func takeRequests(in windows: BrowserMacWindows, spaceAccess: BrowserSpaceAccessController) {
+        guard performer == nil else { return }
+        let performer = BrowserMacActionPerformer(
+            browser: browser, pages: pages, chrome: chrome, windows: windows, spaceAccess: spaceAccess)
+        performer.follow()
+        self.performer = performer
     }
 }
 
@@ -78,7 +73,7 @@ extension BrowserMacWindowModel {
         init(core: CrestCore, windowID: UUID) {
             self.core = core
             self.windowID = windowID
-            core.followAdoptedPages(self) { [weak self] adopted in
+            core.follow(OfferedPageAdopted.self, owner: self) { [weak self] adopted in
                 guard let self, adopted.windowID == self.windowID else { return }
                 pageIDs.append(adopted.pageID)
             }

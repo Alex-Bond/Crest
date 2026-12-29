@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 @Observable
@@ -11,6 +12,9 @@ final class BrowserPeekModel {
     @ObservationIgnored let pages: BrowserPagePool?
     @ObservationIgnored let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let coordinator: BrowserTransientBrowsingCoordinator
+    /// Finds the icon the tab the Peek opened from shows for it.
+    @ObservationIgnored private(set) lazy var iconFollower = BrowserPeekIconFollower(
+        request: request, browser: browser, coordinator: coordinator, page: { [weak self] in self?.page?.corePage })
 
     init(
         request: BrowserPeekRequest,
@@ -24,7 +28,7 @@ final class BrowserPeekModel {
         self.pages = pages
         self.spaceAccess = spaceAccess
         self.coordinator = coordinator
-        browser.core.followClosedTransientPages(self) { [weak self] in self?.pageClosed($0) }
+        browser.core.follow(TransientPageClosed.self, owner: self) { [weak self] in self?.pageClosed($0) }
     }
 
     init(

@@ -26,7 +26,7 @@ internal sealed partial class Device {
     #region Actions - Site permission intents
 
     /// Runs one site permission intent, publishing each Space it changed.
-    public void Handle(SitePermissionIntent intent, DeviceTurn turn) => intent.Apply(this, turn);
+    public void Handle(SitePermissionIntent intent, CoreTurn turn) => intent.Apply(this, turn);
 
     #endregion
 
@@ -57,6 +57,14 @@ internal sealed partial class Device {
         lock (gate)
             return new((keeps ? keptPermissions : passingPermissions).MediaDecision(group, question.Origin, question.Media, locked));
     }
+
+    /// What Space `spaceId`'s choices say about `permission` at `origin`. A
+    /// capture request respects a block on either device it asks for, and a
+    /// combined grant answers for each device.
+    internal SitePermissionDecision Decision(Guid spaceId, SiteOrigin origin, SitePermission permission) =>
+        (permission.IsMedia
+            ? Answer(new CaptureDecision(spaceId, origin, permission))
+            : Answer(new SiteDecision(spaceId, origin, permission, Detail: null))).Decision;
 
     #endregion
 

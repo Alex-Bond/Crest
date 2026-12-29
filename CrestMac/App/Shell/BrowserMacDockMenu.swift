@@ -71,7 +71,7 @@ final class BrowserMacDockMenu: NSObject {
         for command in content.commands {
             let item = NSMenuItem(
                 title: String(localized: command.title), action: #selector(runCommand(_:)), keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: command.command.symbol, accessibilityDescription: nil)
+            item.show(symbol: command.command.symbol)
             item.representedObject = CommandChoice(command: command, windowID: content.windowID)
             item.target = self
             menu.addItem(item)
@@ -79,7 +79,7 @@ final class BrowserMacDockMenu: NSObject {
         if !content.spaces.isEmpty { menu.addItem(.separator()) }
         for space in content.spaces {
             let item = NSMenuItem(title: space.name, action: #selector(showSpace(_:)), keyEquivalent: "")
-            item.image = BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: BrowserSpaceIdentity(dockSpace: space))
+            item.show(BrowserSpaceSymbolArtworkRenderer.shared.menuImage(for: BrowserSpaceIdentity(dockSpace: space)))
             item.state = space.isShown ? .on : .off
             item.representedObject = SpaceChoice(space: space, windowID: content.windowID)
             item.target = self
@@ -114,7 +114,7 @@ final class BrowserMacDockMenu: NSObject {
     /// next goes to its address field.
     func openQuickWindow(over source: BrowserQuickWindowSourceApp?) {
         let content = try? application.browser.core.query(DockMenu(windowIDs: application.stackedWindowIDs))
-        let windowID = actions(from: content?.windowID).openQuickWindow(over: source)
+        let windowID = windows.actions(in: content?.windowID).openQuickWindow(over: source)
         NSApp.activate(ignoringOtherApps: true)
         if let windowID { keepKey(for: windowID) }
     }
@@ -201,14 +201,14 @@ final class BrowserMacDockMenu: NSObject {
     @objc private func runCommand(_ item: NSMenuItem) {
         guard let choice = item.representedObject as? CommandChoice else { return }
         NSApp.activate()
-        actions(from: choice.windowID).perform(choice.command.command)
+        windows.actions(in: choice.windowID).perform(choice.command.command)
     }
 
     @objc private func showSpace(_ item: NSMenuItem) {
         guard let choice = item.representedObject as? SpaceChoice else { return }
         NSApp.activate()
         if let windowID = choice.windowID, let model = application.windowCoordinator.existingModel(for: windowID) {
-            actions(from: windowID).selectSpace(choice.space.spaceID)
+            windows.actions(in: windowID).selectSpace(choice.space.spaceID)
             if let window = model.window {
                 if window.isMiniaturized { window.deminiaturize(nil) }
                 window.makeKeyAndOrderFront(nil)
@@ -220,18 +220,5 @@ final class BrowserMacDockMenu: NSObject {
         guard let model = application.windowCoordinator.model(for: request) else { return }
         model.browser.selectSpace(choice.space.spaceID)
         windows.open(request, activation: .key)
-    }
-
-    /// The menu bar's commands as they run in the window `windowID`, or as
-    /// they run with no window focused when it is nil.
-    private func actions(from windowID: UUID?) -> BrowserCommandActions {
-        if let windowID, let model = application.windowCoordinator.existingModel(for: windowID) {
-            return BrowserCommandActions(
-                browser: model.browser, pages: model.pages, chrome: model.chrome, windows: windows,
-                spaceAccess: application.spaceAccess, targetWindowID: windowID)
-        }
-        return BrowserCommandActions(
-            browser: application.browser, pages: application.pages, chrome: application.chrome, windows: windows,
-            spaceAccess: application.spaceAccess)
     }
 }

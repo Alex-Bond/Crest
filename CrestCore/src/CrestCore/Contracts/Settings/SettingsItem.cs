@@ -15,6 +15,11 @@ public sealed class SettingsItem {
     /// What a new window shows first.
     public static readonly SettingsItem StartupBehavior = new(name: "startupBehavior", title: "When Crest opens");
 
+    /// Whether a launch loads again the tabs loaded when Crest ended, and
+    /// returns to the one the person was on.
+    public static readonly SettingsItem ReopensLoadedTabs = new(name: "reopensLoadedTabs", title: "Reopen tabs from last time",
+        accessibilityIdentifier: "reopen-loaded-tabs");
+
     /// Whether a launch opens on a new tab rather than the Start Page.
     public static readonly SettingsItem StartsOnNewTab = new(name: "startsOnNewTab", title: "Start on new tab",
         accessibilityIdentifier: "start-on-new-tab");
@@ -63,6 +68,10 @@ public sealed class SettingsItem {
 
     public static readonly SettingsItem RedocksVideoOnFocus = new(name: "redocksVideoOnFocus",
         title: "Return video when its tab regains focus");
+
+    public static readonly SettingsItem PausesVideoOnPictureInPictureClose = new(
+        name: "pausesVideoOnPictureInPictureClose", title: "Pause video when closing",
+        accessibilityIdentifier: "picture-in-picture-pause-on-close");
 
     public static readonly SettingsItem AutomaticallyShowsDeveloperToolbar = new(name: "automaticallyShowsDeveloperToolbar",
         title: "Developer toolbar on local pages", accessibilityIdentifier: "automatic-developer-toolbar-toggle");
@@ -321,6 +330,13 @@ public sealed class SettingsItem {
     public static readonly SettingsItem AddressBarPlacement = new(name: "addressBarPlacement", title: "Address bar",
         accessibilityIdentifier: "address-bar-placement");
 
+    /// How the window lays out its sidebar, tabs and buttons, as one preview card for each layout.
+    public static readonly SettingsItem WindowLayout = new(name: "windowLayout", title: "Layout");
+
+    /// Whether the title bar hides until the pointer reaches the window's top edge.
+    public static readonly SettingsItem HidesTitleBar = new(name: "hidesTitleBar", title: "Hide title bar",
+        subtitle: "Point at the top of the window to show it.");
+
     /// How the Space switcher shows every Space, as one preview card for icons and one for dots.
     public static readonly SettingsItem SpaceIconDisplay = new(name: "spaceIconDisplay", title: "Space icons");
 
@@ -575,6 +591,20 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ShowsNowPlaying = new(name: "showsNowPlaying", title: "Now Playing",
         accessibilityIdentifier: "sidebar-widget-crest.now-playing-toggle");
 
+    public static readonly SettingsItem FillsClosedDisplay = new(name: "fillsClosedDisplay", title: "Full screen",
+        subtitle: "Pages fill the display. Tap the arrow under the camera for the toolbar.", accessibilityIdentifier: "fills-closed-display");
+
+    public static readonly SettingsItem ShowsClockOnClosedDisplay = new(name: "showsClockOnClosedDisplay", title: "Show clock",
+        accessibilityIdentifier: "shows-clock-on-closed-display");
+
+    /// Whether a phone's bar shrinks out of the page's way while a finger scrolls down it.
+    public static readonly SettingsItem HidesBarWhileScrolling = new(name: "hidesBarWhileScrolling", title: "Hide bar while scrolling",
+        accessibilityIdentifier: "hides-bar-while-scrolling");
+
+    /// Whether a half folded phone's open tabs take a half of their own as cards.
+    public static readonly SettingsItem CardsTakeFoldedHalf = new(name: "cardsTakeFoldedHalf", title: "Cards on their own half",
+        subtitle: "Open tabs become a grid beside or below the page.", accessibilityIdentifier: "cards-take-folded-half");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -604,7 +634,8 @@ public sealed class SettingsItem {
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
         KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
         ResetSitePermissions, WebsiteData, ClearBrowsingData, ShowsNowPlaying, AnimatesTabSelection,
-        LinkTabPosition
+        LinkTabPosition, FillsClosedDisplay, ShowsClockOnClosedDisplay, HidesBarWhileScrolling, CardsTakeFoldedHalf,
+        WindowLayout, HidesTitleBar, PausesVideoOnPictureInPictureClose, ReopensLoadedTabs
     ];
 
     #endregion

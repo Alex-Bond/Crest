@@ -27,8 +27,9 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// - A Quick Window's or Peek's page keeps the other pages it opens. The engine
     ///   closes the offered page, and the page that opened it loads its web
     ///   address, as a popup there does on every engine.
-    /// - A tab's page opens a tab after its own, in the Space and window
-    ///   showing it, which going back from its first entry closes back to.
+    /// - A tab's page opens a tab where links open, in the Space and window
+    ///   showing the page. Going back from that tab's first entry closes it
+    ///   back to the page's tab.
     ///   A pinned tab a group shares keeps one page for the group, so the
     ///   Space its window shows takes what it opens while it shows that page.
     /// - The link the person picked from a tab page's menu opens the same way,
@@ -41,7 +42,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// engine brought the page to the front. A Space that is locked, being
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
-    internal void Apply(Pages pages, Engine engine, PageTurn turn) {
+    internal void Apply(Pages pages, Engine engine, CoreTurn turn) {
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
@@ -68,10 +69,11 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     }
 
     /// Opens the offered page's tab and gives the page to it, and answers
-    /// whether a Space took it. A modified click goes where links open in that
-    /// Space, and so does the link the person picked from the page's menu
-    /// once they chose a place for links.
-    private bool Adopted(Pages pages, Engine engine, Page? source, PageTurn turn) {
+    /// whether a Space took it. A tab that comes from a page goes where links
+    /// open in that Space, whether the person followed a link, picked it from
+    /// the page's menu or the page opened it by itself. One no page is known
+    /// for, as an extension's, goes beside the one the window shows.
+    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
         if (source is { TabId: { } sourceTab }) {
@@ -86,8 +88,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         var space = source is not null ? OpenerSpace(pages.Device, workspace, source) : Hostable(workspace, spaceId);
         if (space is null || space.ProfileId != ProfileId) return false;
         var tabId = pages.Ids.Next();
-        var opening = PlacesAsNewTab ? TabOpening.Link
-            : source?.TakesMenuLink(Url) == true ? TabOpening.MenuLink : TabOpening.Beside;
+        source?.ForgetMenuLink(Url);
+        var opening = source is not null || PlacesAsNewTab ? TabOpening.Link : TabOpening.Beside;
         try {
             workspace.Handle(new OpenTab(workspaceId, windowId, space.Id, tabId,
                 new TabContent(Url, View: null, Title: null), TabPlacement.Current, afterTabId, Foreground, opening) {
@@ -113,7 +115,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// Opens the Quick Window page the window `source` asked for becomes, in
     /// `source`'s Space and window, gives it the offered page, and answers
     /// whether the Space took it.
-    private bool AdoptedAsWindow(Pages pages, Engine engine, Page source, PageTurn turn) {
+    private bool AdoptedAsWindow(Pages pages, Engine engine, Page source, CoreTurn turn) {
         if (pages.Device.Attached(source.WorkspaceId) is not { } workspace
             || OpenerSpace(pages.Device, workspace, source) is not { } space || space.ProfileId != ProfileId)
             return false;
@@ -136,7 +138,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// holds no page, whose Space may not show it now, or any other address
     /// loads nothing, as the bare empty document an engine reports for a
     /// window that has no address yet does.
-    private void LoadInSource(Pages pages, Page source, PageTurn turn) {
+    private void LoadInSource(Pages pages, Page source, CoreTurn turn) {
         if (!source.Phase.HoldsEnginePage
             || new WebAddress(Url).Origin is null && !Url.StartsWith(AddressResolution.AboutBlank + "#", StringComparison.Ordinal)
             || pages.Device.Attached(source.WorkspaceId) is not { } workspace || Hostable(workspace, source.SpaceId) is null)
@@ -170,9 +172,9 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
 
     #region Actions - Routing
 
-    internal override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
-        Apply(app.Pages, engine, new PageTurn(changes, app.Issue, app.ClosePreparations));
-        app.AfterPageReport(changes);
+    internal override void Run(CoreTurn turn, Engine engine) {
+        Apply(turn.Pages, engine, turn);
+        turn.App.AfterPageReport(turn);
     }
 
     #endregion

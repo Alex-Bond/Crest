@@ -6,6 +6,7 @@ struct BrowserReloadFeedbackIcon: View {
 
     let degrees: Double
     let showsStop: Bool
+    let lateTurn: Bool
     let pointSize: CGFloat
 
     var body: some View {
@@ -24,7 +25,7 @@ struct BrowserReloadFeedbackIcon: View {
                 .onChange(of: showsStop) {
                     guard showsStop, !reduceMotion else { return }
                     // A quarter-turn leaves the X upright without unwinding on exit.
-                    withAnimation(CrestMotion.stopSettle) {
+                    withAnimation(lateTurn ? CrestMotion.lateStopTurn : CrestMotion.stopSettle) {
                         stopDegrees += 90
                     }
                 }

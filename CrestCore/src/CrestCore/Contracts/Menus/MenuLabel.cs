@@ -117,6 +117,9 @@ public sealed class MenuLabel {
         name: "passwordsOffInPrivateBrowsing",
         text: "Passwords Off in Private Browsing");
     public static readonly MenuLabel Passwords = new(name: "passwords", text: "Passwords");
+    public static readonly MenuLabel PrivateBrowsing = new(name: "privateBrowsing", text: "Private Browsing");
+    public static readonly MenuLabel LeavePrivateBrowsing = new(name: "leavePrivateBrowsing", text: "Leave Private Browsing");
+    public static readonly MenuLabel OpenInPrivateBrowsing = new(name: "openInPrivateBrowsing", text: "Open in Private Browsing");
     public static readonly MenuLabel ClosePrivateTabs = new(name: "closePrivateTabs", text: "Close Private Tabs");
     public static readonly MenuLabel Settings = new(name: "settings", text: "Settings");
     public static readonly MenuLabel EditSpace = new(name: "editSpace", text: "Edit Space…");
@@ -138,12 +141,14 @@ public sealed class MenuLabel {
     public static readonly MenuLabel ResetAppearance = new(name: "resetAppearance", text: "Reset Appearance");
     public static readonly MenuLabel ArtworkCredits = new(name: "artworkCredits", text: "Artwork Credits");
 
-    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutSettingsPresentation).
+    // A shortcut's row in Settings (BrowserShortcutList, BrowserShortcutRowMenu).
     public static readonly MenuLabel ClearShortcut = new(name: "clearShortcut", text: "Clear Shortcut");
     public static readonly MenuLabel ResetToDefault = new(name: "resetToDefault", text: "Reset to Default");
     public static readonly MenuLabel WhenWebsiteUsesTheseKeys = new(
         name: "whenWebsiteUsesTheseKeys",
         text: "When a Website Uses These Keys");
+    public static readonly MenuLabel ChangeOneNumber = new(name: "changeOneNumber", text: "Change One Number");
+    public static readonly MenuLabel RepeatWhileHeld = new(name: "repeatWhileHeld", text: "Repeat While Held");
 
     // A site's permissions (BrowserSitePermissionRecordRow, SiteControlsPermissionsPage).
     public static readonly MenuLabel Ask = new(name: "ask", text: "Ask");
@@ -184,7 +189,6 @@ public sealed class MenuLabel {
         text: "Getting Started with Crest");
     public static readonly MenuLabel TranslatePage = new(name: "translatePage", text: "Translate Page");
     public static readonly MenuLabel OpenPageIn = new(name: "openPageIn", text: "Open Page in %@");
-    public static readonly MenuLabel Help = new(name: "help", text: "Help");
 
     // A page's context menu (BrowserPageContextMenuAction, BrowserPageContextMenu).
     public static readonly MenuLabel OpenLinkInPeek = new(name: "openLinkInPeek", text: "Open Link in Peek");
@@ -232,6 +236,43 @@ public sealed class MenuLabel {
 
     public static readonly MenuLabel PinnedTabsIsFull = new(name: "pinnedTabsIsFull", text: "Pinned Tabs Is Full");
 
+    // What a command that turns something on or off does now.
+    public static readonly MenuLabel ShowReader = new(name: "showReader", text: "Show Reader");
+    public static readonly MenuLabel HideReader = new(name: "hideReader", text: "Hide Reader");
+    public static readonly MenuLabel ShowDeveloperToolbar = new(name: "showDeveloperToolbar", text: "Show Developer Toolbar");
+    public static readonly MenuLabel HideDeveloperToolbar = new(name: "hideDeveloperToolbar", text: "Hide Developer Toolbar");
+    public static readonly MenuLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
+    public static readonly MenuLabel ShowSidebar = new(name: "showSidebar", text: "Show Sidebar");
+    public static readonly MenuLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
+    public static readonly MenuLabel TurnOffBlockingOn = new(name: "turnOffBlockingOn", text: "Turn Off Blocking on %@");
+    public static readonly MenuLabel TurnOnBlockingOn = new(name: "turnOnBlockingOn", text: "Turn On Blocking on %@");
+
+    // What a notice that offers Undo says went to the Archive.
+    public static readonly MenuLabel TabsCleared = new(name: "tabsCleared", text: "Tabs Cleared");
+    public static readonly MenuLabel TabArchived = new(name: "tabArchived", text: "Tab Archived");
+    public static readonly MenuLabel TabsArchived = new(name: "tabsArchived", text: "%lld Tabs Archived");
+    public static readonly MenuLabel GroupArchived = new(name: "groupArchived", text: "Group Archived");
+    public static readonly MenuLabel FolderArchived = new(name: "folderArchived", text: "Folder Archived");
+
+    // Picking by tapping: what starts it in a held row's menu, the header's
+    // title while nothing is picked, and the bar's buttons (`SelectionBar`).
+    public static readonly MenuLabel Select = new(name: "select", text: "Select");
+    public static readonly MenuLabel SelectTabs = new(
+        name: "selectTabs",
+        text: "Select tabs",
+        textComment: "The title over the tabs of a Space while the person selects some and none is selected yet.");
+    public static readonly MenuLabel Save = new(name: "save", text: "Save");
+    public static readonly MenuLabel Group = new(
+        name: "group",
+        text: "Group",
+        textComment: "A button whose menu puts the selected tabs in a new group or folder.");
+    public static readonly MenuLabel Move = new(
+        name: "move",
+        text: "Move",
+        textComment: "A button whose menu moves the selected tabs to another Space.");
+    public static readonly MenuLabel Archive = new(name: "archive", text: "Archive");
+    public static readonly MenuLabel More = new(name: "more", text: "More");
+
     public static IReadOnlyList<MenuLabel> All { get; } = [
         StopSharing, CopyLinkUrl, PinTab, PinTabs, TabsSelected, DeleteSpace,
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
@@ -245,7 +286,7 @@ public sealed class MenuLabel {
         CombineInSplitView, SeparateSelectedSplits, KeepPagesLoaded, StopKeepingPagesLoaded, DuplicateTabs, UnloadPages,
         ArchiveSelectedTabs, DeleteTabs, DeselectAll,
         RenameSplitView, ChangeColor, SeparateAllTabs, CloseSplit,
-        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
+        TidyOpenTabs, PasswordsOffInPrivateBrowsing, Passwords, PrivateBrowsing, LeavePrivateBrowsing, OpenInPrivateBrowsing, ClosePrivateTabs, Settings, EditSpace, NewSpace, NewSubSpace,
         Rename, EditCrest, MoveUp, MoveDown, SeparateFromSpace, MakeSubSpaceOf, LockSpace, DeleteSpaceAndSubSpaces,
         ResetAppearance, ArtworkCredits,
         ClearShortcut, ResetToDefault, WhenWebsiteUsesTheseKeys,
@@ -254,12 +295,15 @@ public sealed class MenuLabel {
         NoEarlierPages, NoLaterPages, ShowFullHistory,
         OpenSidePanel, ExtensionSettings, PinToToolbar, UnpinFromToolbar, DisableExtension, EnableExtension, ManageExtension,
         ManageExtensions, ViewOnChromeWebStore, RemoveExtension,
-        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn, Help,
+        AboutCrest, CheckForUpdates, SettingsEllipsis, StopAllAgents, GettingStartedWithCrest, TranslatePage, OpenPageIn,
         UnloadAllTabs,
         OpenLinkInPeek, OpenLinkInSplitView, OpenLinkIn, OpenLinkInNewQuickWindow, SearchWith, BlockElement,
         Edit, Undo, Redo, Cut, Copy, Paste, PasteAndMatchStyle, Delete, SelectAll, Find, FindEllipsis, EnterFullScreen,
         ExitFullScreen, Window, Minimize, Maximize, Restore, BringAllToFront, QuitCrest, Spelling, CheckSpellingWhileTyping,
-        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull
+        OnlyWebsite, ExcludeWebsite, RemoveHistoryEntry, RemoveArchivedTab, PinnedTabsIsFull, ChangeOneNumber, RepeatWhileHeld,
+        TabsCleared, TabArchived, TabsArchived, GroupArchived, FolderArchived,
+        Select, SelectTabs, Save, Group, Move, Archive, More,
+        ShowReader, HideReader, ShowDeveloperToolbar, HideDeveloperToolbar, HideSidebar, ShowSidebar, DockSidebar, TurnOffBlockingOn, TurnOnBlockingOn
     ];
 
     #endregion

@@ -13,8 +13,9 @@ namespace CrestCore.Contracts;
 /// and whether a tab opened from a tab in a folder opens in that folder
 /// instead, whether quitting from the
 /// keyboard or the Quit menu item asks first, how the command palette ranks
-/// and arranges what it offers, and whether the sidebar offers Tidy or shows
-/// Now Playing. Translation rules are in
+/// and arranges what it offers, whether the sidebar offers Tidy or shows
+/// Now Playing, and whether a launch loads again the tabs that were loaded when
+/// Crest ended and returns to the one the person was on. Translation rules are in
 /// ordinal order of their source language. They stay on this device and never
 /// become sync records.
 public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslation, bool AutomaticallyTranslates,
@@ -24,7 +25,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     NewTabPosition NewTabPosition, bool NewTabsJoinFolder, bool ConfirmsQuit,
     PalettePreferences Palette, bool FloatsVideoOnAppSwitch, bool FloatsVideoOnDesktopSwitch,
     bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false, bool HidesNowPlaying = false,
-    NewTabPosition? LinkTabPosition = null) {
+    NewTabPosition? LinkTabPosition = null,
+    bool PausesVideoOnPictureInPictureClose = true,
+    bool ReopensLoadedTabs = true) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -48,15 +51,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         init => field = [.. value];
     } = [.. TranslationRules];
 
-    /// Where a tab opened from a link goes now: where the person chose, or
-    /// where new tabs open while they never did.
+    /// Where every tab opened from a link goes now, as the tab settings show
+    /// it: where the person chose, or where new tabs open while they never did.
     internal NewTabPosition PositionForLinks => LinkTabPosition ?? NewTabPosition;
-
-    /// Where a link picked from a page's menu goes: where the person chose for
-    /// links, or, while they never did, null for beside its page, whichever
-    /// end new tabs open at. New tabs that open after the current one bring
-    /// these links with them, in the order they were picked.
-    internal NewTabPosition? PositionForMenuLinks => LinkTabPosition ?? (NewTabPosition.PlacesAfterCurrent ? NewTabPosition : null);
 
     #endregion
 
@@ -95,7 +92,9 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && OffersTabTidying == other.OffersTabTidying
         && FloatsMutedVideo == other.FloatsMutedVideo
         && HidesNowPlaying == other.HidesNowPlaying
-        && LinkTabPosition == other.LinkTabPosition;
+        && LinkTabPosition == other.LinkTabPosition
+        && PausesVideoOnPictureInPictureClose == other.PausesVideoOnPictureInPictureClose
+        && ReopensLoadedTabs == other.ReopensLoadedTabs;
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,
@@ -103,7 +102,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         HashCode.Combine(SavedTabFaviconReturnsToSavedUrl, UnloadedSavedTabsStay, SplitFocusFollowsMouse,
             AutomaticallyShowsDeveloperToolbar, ShowsRecentTabs, NewTabPosition, NewTabsJoinFolder,
             HashCode.Combine(ConfirmsQuit, Palette, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
-                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition))));
+                RedocksVideoOnFocus, FloatsMutedVideo, HashCode.Combine(HidesNowPlaying, LinkTabPosition,
+                    PausesVideoOnPictureInPictureClose, ReopensLoadedTabs))));
 
     #endregion
 }
