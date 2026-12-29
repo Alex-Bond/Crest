@@ -1,6 +1,12 @@
 import SwiftUI
 
 struct BrowserReloadFeedbackIcon: View {
+    // MARK: - Static Variables
+
+    /// How far the arrowhead moves the ring below the symbol's middle, as a
+    /// share of the symbol's size.
+    private static let ringOffsetShare = 0.1
+
     // MARK: - Variables
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,7 +20,7 @@ struct BrowserReloadFeedbackIcon: View {
     var body: some View {
         // The SF Symbol's arrowhead sits above the ring. Center the ring on
         // the pivot, then restore the symbol's original vertical alignment.
-        let ringOffset = pointSize * 0.1
+        let ringOffset = pointSize * Self.ringOffsetShare
         ZStack {
             BrowserChromeSymbolLabel(systemName: "arrow.clockwise", pointSize: pointSize)
                 .offset(y: -ringOffset)
@@ -31,7 +37,7 @@ struct BrowserReloadFeedbackIcon: View {
                         stopDegrees += 90
                     }
                 }
-                .scaleEffect(showsStop ? 1 : CrestMotion.stopEntranceScale)
+                .scaleEffect(showsStop ? 1 : CrestMotion.entranceScale)
                 .animation(
                     (showsStop ? CrestMotion.stopSettle : CrestMotion.controlState).unlessReducingMotion(reduceMotion),
                     value: showsStop

@@ -4,6 +4,14 @@ import SwiftUI
 /// iPad/macOS sidebar chrome. Local developer pages gain the adjacent menu
 /// without forking the control or its feedback animation.
 struct BrowserReloadControl: View {
+    // MARK: - Static Variables
+
+    /// The degrees of the turn before its last quarter, and that quarter.
+    private static let leadingArc = 270.0
+    private static let finalArc = 90.0
+    /// How far short of a full turn the arrow fades out as Stop takes over.
+    private static let handoffArc = 30.0
+
     // MARK: - Variables
 
     let isLoading: Bool
@@ -45,7 +53,7 @@ struct BrowserReloadControl: View {
         HStack(spacing: -menuOverlap) {
             Button(action: performPrimaryAction) {
                 BrowserReloadFeedbackIcon(
-                    degrees: degrees - (holdsFinalArc ? 30 : 0),
+                    degrees: degrees - (holdsFinalArc ? Self.handoffArc : 0),
                     showsStop: showsStop && (activeTurn == nil || finishingTurn),
                     lateTurn: finishingTurn,
                     pointSize: symbolPointSize
@@ -182,14 +190,14 @@ struct BrowserReloadControl: View {
         let turn = UUID()
         activeTurn = turn
         withAnimation(CrestMotion.reloadTurn) {
-            degrees += 270
+            degrees += Self.leadingArc
         } completion: {
             guard activeTurn == turn else { return }
             // A late load can crossfade during the last arc without pulling the arrow back.
             let handoff = showsStop
             finishingTurn = !handoff
             withAnimation(CrestMotion.reloadFinish) {
-                degrees += 90
+                degrees += Self.finalArc
                 if handoff {
                     holdsFinalArc = true
                     activeTurn = nil

@@ -1,6 +1,6 @@
 import { Tween } from "svelte/motion";
 
-import { motion } from "@crest/design";
+import { entranceScale, motion } from "@crest/design";
 
 import { MotionCurve } from "../../animation/MotionCurve";
 import { Timed } from "../../animation/Timed";
@@ -12,6 +12,8 @@ export class PageReloadModel {
     // RotateCw starts with its tip 66 degrees clockwise from twelve o'clock.
     private static readonly fadeStart = 315 - 66 - 60;
     private static readonly remaining = 360 - PageReloadModel.fadeStart;
+    // The arrow still turns this far while it fades into the X.
+    private static readonly fadeArc = 75;
 
     // #endregion
 
@@ -29,7 +31,7 @@ export class PageReloadModel {
     private lateTurn = $state(false);
     private readonly visible = $derived(this.ready && !this.beforeFade);
 
-    // Rotate through the upper-left tip of the X during the 75-degree fade.
+    // Rotate through the upper-left tip of the X during the fade.
     public readonly progress = $derived(
         this.followsTurn
             ? Math.min(
@@ -39,9 +41,10 @@ export class PageReloadModel {
             : this.stop.current,
     );
     public readonly rotation = $derived(
-        this.turn.current - (this.followsTurn ? (PageReloadModel.remaining - 75) * this.progress : 0),
+        this.turn.current -
+            (this.followsTurn ? (PageReloadModel.remaining - PageReloadModel.fadeArc) * this.progress : 0),
     );
-    public readonly stopScale = new Tween(motion.stopEntranceScale);
+    public readonly stopScale = new Tween(entranceScale);
     public readonly stopRotation = new Tween(0);
     public readonly stopOpacity = new Tween(0);
 
@@ -93,7 +96,7 @@ export class PageReloadModel {
                 duration: reduced ? 0 : fade.duration,
                 easing: fade.easing,
             });
-            void this.stopScale.set(visible ? 1 : motion.stopEntranceScale, {
+            void this.stopScale.set(visible ? 1 : entranceScale, {
                 duration: reduced ? 0 : settle.duration,
                 easing: settle.easing,
             });

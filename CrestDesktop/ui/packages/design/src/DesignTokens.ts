@@ -103,7 +103,6 @@ export interface MotionTokens {
     /** `CrestMotion.spaceManagerSettingsDelay`: how long, in seconds, a Space's settings wait for their card. */
     readonly spaceManagerSettingsDelay: number;
     readonly stopSymbolDelay: number;
-    readonly stopEntranceScale: number;
     readonly completionHold: number;
     readonly completionSweep: number;
 }
@@ -239,7 +238,6 @@ export class DesignTokens {
             spaceManagerFocus: this.spring(DesignMotion.spaceManagerFocus),
             spaceManagerSettingsDelay: DesignMotion.spaceManagerSettingsDelayMilliseconds / 1000,
             stopSymbolDelay: DesignMotion.stopSymbolDelayMilliseconds,
-            stopEntranceScale: DesignMotion.stopEntranceScale,
             completionHold: DesignMotion.completionHoldMilliseconds,
             completionSweep: DesignMotion.completionSweepMilliseconds,
             utilityFanReveal: this.spring(DesignMotion.utilityFanReveal),

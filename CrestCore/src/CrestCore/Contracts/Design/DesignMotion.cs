@@ -436,9 +436,6 @@ public sealed class DesignMotion {
     /// The last quarter of the turn, where a waiting Stop can take over.
     public const int ReloadFinishMilliseconds = 200;
 
-    /// The Stop glyph grows from this scale while the arrow fades.
-    public const double StopEntranceScale = 0.75;
-
     /// The Stop glyph settling at its full size.
     public static readonly DesignMotion StopSettle = new(
         name: "stopSettle", durationMilliseconds: 260, ease: DesignMotionEase.EaseInOut);

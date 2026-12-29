@@ -45,7 +45,6 @@ enum CrestMotion {
     static let palette = DesignMotion.palette.animation
     static let paletteOpening = DesignMotion.paletteOpening.animation
     static let recovery = DesignMotion.recovery.animation
-    static let stopEntranceScale = CGFloat(DesignMotion.stopEntranceScale)
     static let stopSettle = DesignMotion.stopSettle.animation
     static let lateStopTurn = DesignMotionEase.easeOut.animation(duration: DesignMotion.stopSettle.duration)
     static let lateReloadFade = DesignMotionEase.easeOut.animation(duration: DesignMotion.surface.duration)
