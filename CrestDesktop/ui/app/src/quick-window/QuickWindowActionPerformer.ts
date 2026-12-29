@@ -164,6 +164,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public beginFolderRename(_action: Actions.BeginFolderRename): void {}
 
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
     public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
 
     public beginSpaceRename(_action: Actions.BeginSpaceRename): void {}
@@ -209,6 +211,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
 
     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
 
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 

@@ -62,6 +62,9 @@ struct BrowserCommandActions {
     /// The page a Quick Window in front shows, which the page commands act on
     /// in place of the browser window's; nil in a browser window.
     var quickWindowPage: BrowserPage?
+    /// The Space the commands act on where it isn't the one the window shows,
+    /// as on the Space manager's cards.
+    var spaceID: UUID?
     /// What has the keyboard in place of a browser window or over it: a Quick
     /// Window, an extension's popup or a window that browses nothing.
     var windowsInFront: [CommandFront] = []
@@ -241,12 +244,6 @@ struct BrowserCommandActions {
         shownPage?.corePage.move(to: engine)
     }
 
-    /// Translates the whole shown page, which its translation toolbar then
-    /// follows.
-    func translatePage() {
-        shownPage?.translation.present()
-    }
-
     /// Shows the tab or split a held Most Recent Tab shortcut chose.
     func selectRecentTab(_ item: RecentTabItem) {
         guard browser.showRecentTab(item) else { return }
@@ -260,5 +257,13 @@ struct BrowserCommandActions {
         browser.selectSpace(spaceID)
         guard browser.selectedSpaceID != previousSpaceID else { return }
         pages.selectSpace(accessController: spaceAccess)
+    }
+}
+
+extension BrowserCommandActions: BrowserCommandRunner {
+    func perform(_ command: BrowserCommand, inSpace spaceID: UUID) {
+        var asked = self
+        asked.spaceID = spaceID
+        asked.perform(command)
     }
 }

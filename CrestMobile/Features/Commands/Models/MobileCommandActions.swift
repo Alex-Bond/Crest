@@ -15,6 +15,8 @@ struct MobileCommandActions {
     /// The window the commands run in; nil while the app has none in front,
     /// when only what needs no window runs.
     var content: MobileBrowserRootContent?
+    /// The Space the commands act on where it isn't the one the window shows.
+    var spaceID: UUID?
     /// The window's kept answers, which its views draw; nil where each
     /// question is asked anew, as a press asks it.
     var readings: CommandReadingsModel?
@@ -27,7 +29,7 @@ struct MobileCommandActions {
     func reading(of command: BrowserCommand) -> CommandReading? {
         if let readings { return readings.reading(of: command) }
         // The core steps through the history it was last told of.
-        content?.model.selectedPage?.refreshNavigationState()
+        content?.commandPage?.refreshNavigationState()
         return try? browser.core.query(CommandReadings(context: context, only: command)).first
     }
 
@@ -105,10 +107,12 @@ struct MobileCommandActions {
     func openSettings(_ destination: BrowserSettingsDestination) {
         content?.model.settings.open(at: destination)
     }
+}
 
-    /// Opens the shown page's address as a new tab in the Space `spaceID`,
-    /// unlocking it first.
-    func openPage(inSpace spaceID: UUID) {
-        content?.model.openPage(content?.model.selectedPage?.live.documentURL, inSpace: spaceID)
+extension MobileCommandActions: BrowserCommandRunner {
+    func perform(_ command: BrowserCommand, inSpace spaceID: UUID) {
+        var asked = self
+        asked.spaceID = spaceID
+        asked.perform(command)
     }
 }

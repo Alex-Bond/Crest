@@ -63,6 +63,13 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         content?.openWindow(value: MobileWindowRequest())
     }
 
+    /// Opens the address as a new tab in the Space, unlocking it first, since
+    /// Quick Windows are the Mac's.
+    func openQuickWindow(_ value: OpenQuickWindow) {
+        guard let spaceID = value.spaceID, let url = value.initialURL.flatMap(URL.init(string:)) else { return }
+        content?.model.openPage(url, inSpace: spaceID)
+    }
+
     /// Takes the window into private browsing and back, or opens the page
     /// there.
     func openPrivateWindow(_ value: OpenPrivateWindow) {
@@ -72,6 +79,10 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
         } else {
             content?.togglePrivateBrowsing()
         }
+    }
+
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing) {
+        content?.closePrivateBrowsing()
     }
 
     func closeHostWindow(_ value: CloseHostWindow) {
@@ -153,6 +164,17 @@ class MobileActionPerformer: ApplePlatformActionPerformer {
     func openSettings(_ value: OpenSettings) {
         presentedItself = true
         content?.model.openSettings()
+    }
+
+    // MARK: - Actions - Library
+
+    func showRestoredTab(_ value: ShowRestoredTab) {
+        guard browser.selectedSpaceID == value.spaceID else { return }
+        content?.selectTab(value.tabID)
+    }
+
+    func openDownload(_ id: UUID, in destination: DownloadDestination) {
+        pages.openDownload(id, in: destination)
     }
 
     // MARK: - Actions - Page
@@ -250,7 +272,6 @@ extension MobileActionPerformer {
     func closeSidebarSelection(_ value: CloseSidebarSelection) { neverAsked(value) }
     func openBlankWindow(_ value: OpenBlankWindow) { neverAsked(value) }
     func openNextExtension(_ value: OpenNextExtension) { neverAsked(value) }
-    func openQuickWindow(_ value: OpenQuickWindow) { neverAsked(value) }
     func presentExtensions(_ value: PresentExtensions) { neverAsked(value) }
     func presentLayoutEditor(_ value: PresentLayoutEditor) { neverAsked(value) }
     func showSpaceForShortcut(_ value: ShowSpaceForShortcut) { neverAsked(value) }

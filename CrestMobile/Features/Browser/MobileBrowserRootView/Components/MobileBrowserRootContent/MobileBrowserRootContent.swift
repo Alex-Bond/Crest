@@ -193,7 +193,9 @@ struct MobileBrowserRootContent: View, BrowserChromeAnimating {
         }
         .sheet(item: listSheet(overPage: false)) { listSheetContent($0) }
         .sheet(item: siteControlsSheet(overPage: false)) { siteControlsSheetContent($0) }
-        // Below the sheets, which get it too: Settings opens the editor.
+        // Below the sheets, which get these too: a list's rows have menus, and
+        // Settings opens the editor.
+        .environment(\.browserCommandRunner, commands)
         .environment(
             \.customizeLayout,
             MobileCustomizeLayoutAction(

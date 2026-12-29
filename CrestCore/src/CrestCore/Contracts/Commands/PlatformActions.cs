@@ -367,9 +367,16 @@ public sealed record CloseSidebarSelection() : PlatformAction;
 /// collapsed folder brings the folder's row.
 public sealed record RevealSidebarTab(Guid SpaceId, Guid TabId) : PlatformAction;
 
+/// Brings on screen the tab `TabId` that a menu took out of the archive.
+public sealed record ShowRestoredTab(Guid SpaceId, Guid TabId) : PlatformAction;
+
 /// Shows a hidden sidebar for a moment after a Space shortcut moved the window
 /// to `SpaceId`, where the person's appearance settings ask for it.
 public sealed record ShowSpaceForShortcut(Guid SpaceId) : PlatformAction;
+
+/// Starts picking items of `SpaceId` in the sidebar by tapping, with none
+/// picked yet.
+public sealed record BeginSidebarPicking(Guid SpaceId) : PlatformAction;
 
 /// Adds `TabId` to the sidebar selection in `SpaceId`.
 public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;

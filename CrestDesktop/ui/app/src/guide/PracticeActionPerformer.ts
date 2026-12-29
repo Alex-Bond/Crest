@@ -46,6 +46,9 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.sidebar.renameFolder(action.spaceId, action.folderId);
     }
 
+    /** A desktop's sidebar picks with keys, so no menu here asks for this. */
+    public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
+
     public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
         this.sidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
@@ -159,6 +162,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     public closeSidebarSelection(_action: Actions.CloseSidebarSelection): void {}
 
     public revealSidebarTab(_action: Actions.RevealSidebarTab): void {}
+
+    public showRestoredTab(_action: Actions.ShowRestoredTab): void {}
 
     public showSpaceForShortcut(_action: Actions.ShowSpaceForShortcut): void {}
 
