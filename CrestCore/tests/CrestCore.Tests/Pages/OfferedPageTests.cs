@@ -249,6 +249,15 @@ public sealed class OfferedPageTests {
         app.Report(engine, new NavigationCommitted(page, address, SameDocument: false));
         var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, PageFacts: new(HasDocument: true));
         Assert.False(app.Query(new AppMenuReadings(context)).Single(row => row.Action == AppMenuAction.TranslatePage).CanChoose);
+        var subject = new CommandMenuSubject(new(app, context));
+        Assert.False(Assert.IsType<MenuActionRow>(Assert.Single(OpenInEngineChoice.Rows(subject))).IsEnabled);
+        Assert.True(SiteControlAction.OpenInOtherEngine.IsOffered(app, app.Pages.Known(page)));
+        Assert.False(SiteControlAction.OpenInOtherEngine.IsAvailable(subject.Place));
+        int commands = chromium.Commands.Count;
+        app.Send(new RehostPage(page, EngineKind.WebKit));
+        Assert.Equal(commands, chromium.Commands.Count);
+        Assert.Empty(webKit.Commands);
+
         app.Send(new Navigate(page, "https://example.com/path?q=1"));
         Assert.Equal(new CheckBeforeUnload(page), chromium.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));

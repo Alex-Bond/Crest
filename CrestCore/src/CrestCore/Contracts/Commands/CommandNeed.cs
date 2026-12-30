@@ -1,5 +1,4 @@
 using CrestCore.Application;
-using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
@@ -134,7 +133,7 @@ internal sealed class CommandNeed {
 
     /// Whole-page translation rewrites the document. Source must stay verbatim.
     internal static readonly CommandNeed TranslatableDocument = AtPlace(
-        place => place.ShownPage?.DocumentAddress is not { } url || !AddressResolution.IsViewSource(url), _ => new NoPageShown());
+        place => place.ShownPage?.Live.IsViewingSource != true, _ => new NoPageShown());
 
     internal static readonly CommandNeed BlockingLevel = AtPlace(place => place.App.Device.ContentBlockingLevel.BlocksContent,
         _ => new ContentBlockingOff());
