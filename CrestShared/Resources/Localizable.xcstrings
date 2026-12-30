@@ -13226,7 +13226,13 @@
     "semicolon" : {
 
     },
+    "Send Again" : {
+
+    },
     "Send notifications?" : {
+
+    },
+    "Send this form again?" : {
 
     },
     "Separate" : {
@@ -15773,6 +15779,9 @@
 
     },
     "This media file couldn’t be played." : {
+
+    },
+    "This page came from a form you sent to %@. Loading it again sends the form again, which can repeat an order or a message." : {
 
     },
     "This page can’t be captured." : {
