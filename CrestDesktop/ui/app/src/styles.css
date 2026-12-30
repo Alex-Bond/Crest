@@ -5141,6 +5141,27 @@ embed.page-frame {
     display: none;
 }
 
+/* A narrow list keeps its names whole, on a second line when one isn't enough. */
+.palette-card.narrow .palette-row {
+    padding-block: 4px;
+}
+
+.palette-card.narrow .palette-row-text {
+    flex: 1;
+}
+
+.palette-card.narrow .palette-row-spacer {
+    display: none;
+}
+
+.palette-card.narrow .palette-row-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+}
+
 .palette-row-end > span,
 .palette-row-trailing > span {
     display: grid;
