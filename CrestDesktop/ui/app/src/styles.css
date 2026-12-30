@@ -5141,16 +5141,17 @@ embed.page-frame {
     display: none;
 }
 
-/* A narrow list keeps its names whole, on a second line when one isn't enough. */
+/* A narrow list gives its rows' ends to their names, which take a second line when one isn't enough. */
 .palette-card.narrow .palette-row {
-    padding-block: 4px;
+    gap: 8px;
+    padding: 4px 8px;
 }
 
 .palette-card.narrow .palette-row-text {
     flex: 1;
 }
 
-.palette-card.narrow .palette-row-spacer {
+.palette-card.narrow :is(.palette-row-spacer, .palette-row-end) {
     display: none;
 }
 
