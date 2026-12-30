@@ -227,6 +227,30 @@ public sealed class OfferedPageTests {
     }
 
     [Fact]
+    public void PageSourceFromAQuickWindowOpensInItsOwnSpace() {
+        var (space, profile, other, frame, quick) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var (app, engine, binding, workspace, window) = PageHost(
+            SessionOf(SpaceOf(other, Guid.NewGuid(), "Work"), SpaceOf(space, profile, "Personal")), engineKind: EngineKind.Chromium);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, other));
+        app.Send(new OpenPage(quick, workspace, space, null, window, TransientPresentation.QuickWindow));
+        app.Report(engine, new PageCreated(quick));
+        app.Report(engine, new NavigationCommitted(quick, "https://example.com/", SameDocument: false));
+        app.Send(new RegisterQuickWindowSurface(quick, frame));
+        app.Drain();
+
+        var offer = new PageOffered(Guid.NewGuid(), profile, null, frame, null, "view-source:https://example.com/", Foreground: true);
+        app.Report(engine, offer);
+
+        var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
+        Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer.OfferId, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
+        Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
+        Assert.Equal("https://example.com/", app.Pages.Known(quick).DocumentAddress);
+        Assert.Null(app.Pages.Known(quick).TabId);
+    }
+
+    [Fact]
     public void ASourceTabRestoresInChromiumWithWebKitAsDefault() {
         const string address = "view-source:https://example.com/path?q=1";
         var (space, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());

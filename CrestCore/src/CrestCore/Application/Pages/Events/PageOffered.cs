@@ -6,11 +6,11 @@ namespace CrestCore.Contracts;
 /// The engine opened a page of its own in the profile `ProfileId` names: a
 /// script's `window.open`, a link to a new window or tab, or an extension's
 /// tab. The page stays on the engine that opened it, which is its opener's.
-/// `SourcePageId` names the page that opened it, when one did. `SpaceId` names
+/// `SourcePageId` names the opener when the engine reports it. `SpaceId` names
 /// the Space of a window the engine made for the page, as it does for a
 /// window a page asked for with window features, a popup, and for one an
-/// extension created; without a source, `WindowId` names the Crest window
-/// whose engine window holds it. `Url` is where it is heading, and
+/// extension created. Without an opener, `WindowId` identifies the browser
+/// window or Quick Window that holds the engine page. `Url` is where it is heading, and
 /// `Foreground` whether the engine brought it to the front. `PlacesAsNewTab`
 /// identifies the page made for a verified modified link click. The core
 /// adopts it with `AdoptOfferedPage` or refuses it with `RejectOfferedPage`.
@@ -24,9 +24,10 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     ///   own, opens as a Quick Window in its opener's Space and window, so a
     ///   sign-in popup stays one window whose redirects stay in it, keeps its
     ///   opener, and closes itself when it is done.
-    /// - A Quick Window's or Peek's page keeps the other pages it opens. The engine
-    ///   closes the offered page, and the page that opened it loads its web
-    ///   address, as a popup there does on every engine.
+    /// - View Page Source leaves the Quick Window intact and opens the source
+    ///   in a foreground tab in its Space when a browser window is available.
+    /// - For other tab offers from a Quick Window or Peek, the engine closes
+    ///   the offered page and the opener loads its web address in place.
     /// - A tab's page opens a tab where links open, in the Space and window
     ///   showing the page. Going back from that tab's first entry closes it
     ///   back to the page's tab.
@@ -62,6 +63,23 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             && ReferenceEquals(opener.Engine, engine) && opener.ProfileId == ProfileId
                 ? opener
                 : WindowId is { } holder && SpaceId is null ? pages.PageOfMenuLink(engine, ProfileId, holder, Url) : null;
+        // Chromium can report the Quick Window's native ID without the opener.
+        // The browser window that owns the page may be showing a different Space.
+        if (AddressResolution.IsViewSource(Url)) {
+            if (SourcePageId is null && WindowId is { } frame)
+                source ??= pages.All.FirstOrDefault(page => page.TabId is null
+                    && (page.QuickWindowSurfaceId ?? page.QuickWindowFrameId) == frame);
+            if (source is { TabId: null } quick && quick.Transient == TransientPresentation.QuickWindow) {
+                if (!ReferenceEquals(quick.Engine, engine) || quick.ProfileId != ProfileId || !quick.Phase.HoldsEnginePage
+                    || pages.Device.ReturnWindow(quick.WorkspaceId, quick.SpaceId, quick.WindowId) is not { } destination
+                    || !(this with { WindowId = destination, SpaceId = quick.SpaceId, Foreground = true }).Adopted(pages, engine, null, turn)) {
+                    turn.Issue(engine, new RejectOfferedPage(OfferId));
+                    return;
+                }
+                turn.Changes.Publish(new WindowBroughtForward(destination));
+                return;
+            }
+        }
         if (source is not null && SpaceId is not null) {
             if (!AdoptedAsWindow(pages, engine, source, turn)) turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;

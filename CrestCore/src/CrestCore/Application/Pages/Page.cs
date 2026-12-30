@@ -53,6 +53,10 @@ internal sealed class Page {
     /// owns it or is waiting for it. Shared read models handle adoption directly.
     internal OfferedWindowHandoff? WindowHandoff { get; set; }
     internal Guid? QuickWindowFrameId { get; set; }
+
+    /// The Mac moves the engine surface into a Quick Window while its browser
+    /// window continues to own the page and its prompts.
+    internal Guid? QuickWindowSurfaceId { get; set; }
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
