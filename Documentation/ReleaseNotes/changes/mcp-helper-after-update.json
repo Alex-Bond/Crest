@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "mcp-helper-after-update",
+      "category": "fixed",
+      "message": "MCP agents stay connected across Crest updates. Thanks to Alex Bondarevskyi (@Alex-Bond).",
+      "platforms": ["mac"]
+    }
+  ]
+}
