@@ -16260,6 +16260,9 @@
     "Translation could not finish. %@" : {
 
     },
+    "Translation isn’t available while viewing page source." : {
+
+    },
     "Translation Options" : {
 
     },

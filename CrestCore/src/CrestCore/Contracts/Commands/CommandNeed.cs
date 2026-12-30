@@ -133,7 +133,7 @@ internal sealed class CommandNeed {
 
     /// Whole-page translation rewrites the document. Source must stay verbatim.
     internal static readonly CommandNeed TranslatableDocument = AtPlace(
-        place => place.ShownPage?.Live.IsViewingSource != true, _ => new NoPageShown());
+        place => place.ShownPage?.Live.IsViewingSource != true, _ => new TranslationUnavailableForSource());
 
     internal static readonly CommandNeed BlockingLevel = AtPlace(place => place.App.Device.ContentBlockingLevel.BlocksContent,
         _ => new ContentBlockingOff());

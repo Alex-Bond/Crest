@@ -250,6 +250,7 @@ public sealed class OfferedPageTests {
         var context = new CommandContext(window, page, InterfaceLayoutDirection.LeftToRight, PageFacts: new(HasDocument: true));
         Assert.False(app.Query(new AppMenuReadings(context)).Single(row => row.Action == AppMenuAction.TranslatePage).CanChoose);
         var subject = new CommandMenuSubject(new(app, context));
+        Assert.IsType<TranslationUnavailableForSource>(subject.Place.Obstacle(BrowserCommand.ToggleTranslationToolbar));
         Assert.False(Assert.IsType<MenuActionRow>(Assert.Single(OpenInEngineChoice.Rows(subject))).IsEnabled);
         Assert.True(SiteControlAction.OpenInOtherEngine.IsOffered(app, app.Pages.Known(page)));
         Assert.False(SiteControlAction.OpenInOtherEngine.IsAvailable(subject.Place));
