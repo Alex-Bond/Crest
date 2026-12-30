@@ -74,7 +74,14 @@ struct AgentHelperExecutable {
             let data = try? JSONEncoder().encode(session),
             setenv(Self.sessionKey, data.base64EncodedString(), 1) == 0
         else { return }
+        // This runs on a thread that holds signals back, and exec keeps that,
+        // so the new helper would not stop when the agent asks it to.
+        var none = sigset_t()
+        var held = sigset_t()
+        sigemptyset(&none)
+        pthread_sigmask(SIG_SETMASK, &none, &held)
         execv(path, CommandLine.unsafeArgv)
+        pthread_sigmask(SIG_SETMASK, &held, nil)
         unsetenv(Self.sessionKey)
     }
 
