@@ -427,6 +427,16 @@ internal sealed class Page {
 
     #region Actions - Navigation
 
+    /// Chromium starts a source navigation with the underlying document URL
+    /// and commits the viewer URL. Keep the viewer for routing and Start Page
+    /// matching, including when reloading it without a new request.
+    internal string StartingAddress(string url) {
+        var viewer = requested?.Url ?? DocumentAddress;
+        if (viewer is null || !AddressResolution.IsViewSource(viewer)) return url;
+        var inner = viewer[AddressResolution.ViewSourcePrefix.Length..];
+        return Canonical(inner).IsSamePage(Canonical(url)) ? viewer : url;
+    }
+
     /// Gives Site Controls the snapshot's security only when it describes the committed document and origin.
     internal SiteConnectionReading SiteConnection(SiteOrigin? origin, bool hasCertificate) =>
         SiteConnectionReading.Classify(CommittedSecurity(origin), origin, hasCertificate);
@@ -623,7 +633,7 @@ internal sealed class Page {
     /// a document. One opened for no address of a site shows an empty document
     /// at once, so it names nothing it heads to later.
     public void Opened(string url) {
-        if (new WebAddress(url).Origin is not null) requested = (url, Began: false);
+        if (AddressResolution.IsViewSource(url) || new WebAddress(url).Origin is not null) requested = (url, Began: false);
     }
 
     /// The page is asked to go to the entry `entryId` names in its history,

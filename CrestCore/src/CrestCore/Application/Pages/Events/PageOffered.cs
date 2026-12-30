@@ -43,12 +43,18 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// deleted or of another profile, a window that is not open, or a tab the
     /// Space cannot take refuses the page, and the engine closes it.
     internal void Apply(Pages pages, Engine engine, CoreTurn turn) {
+        // An offered source tab has to stay on the engine that created it.
+        if (AddressResolution.IsViewSource(Url)
+            && (!engine.Kind.SupportsViewSource || AddressResolution.Held(Url, NavigationCapabilities.All) is null)) {
+            turn.Issue(engine, new RejectOfferedPage(OfferId));
+            return;
+        }
         // The shell handles these navigations with the initiating document.
         // An empty target for one must never adopt the address as a search.
         if (pages.Device.Platform.Prompts.HandlesExternalApplications &&
             UrlScheme.SpelledIn(Url) is { } scheme &&
             UrlScheme.DispositionOf(scheme, isAppInitiated: false) == ExternalSchemeDisposition.HandOff &&
-            AddressResolution.Held(Url, allowsInternalPages: true) is null) {
+            AddressResolution.Held(Url, NavigationCapabilities.All) is null) {
             turn.Issue(engine, new RejectOfferedPage(OfferId));
             return;
         }

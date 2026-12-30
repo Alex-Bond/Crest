@@ -6,6 +6,9 @@ extension PageLiveState {
     /// The address of the document the page shows.
     var documentURL: URL? { url.flatMap(URL.init(address:)) }
 
+    /// Use the displayed document because Chromium can report the underlying URL while loading source.
+    var isViewingSource: Bool { documentURL?.urlScheme == .viewSource }
+
     /// Where a navigation that has not committed is heading.
     var pendingNavigationURL: URL? { pendingURL.flatMap(URL.init(address:)) }
 
