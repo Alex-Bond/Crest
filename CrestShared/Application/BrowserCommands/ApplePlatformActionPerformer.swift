@@ -141,6 +141,7 @@ extension ApplePlatformActionPerformer {
     func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection) {}
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection) {}
     func beginFolderRename(_ value: BeginFolderRename) {}
+    func beginSavedAddressEdit(_ value: BeginSavedAddressEdit) {}
     func beginSplitGroupRename(_ value: BeginSplitGroupRename) {}
     func beginTabRename(_ value: BeginTabRename) {}
     func confirmDeleteFolder(_ value: ConfirmDeleteFolder) {}
@@ -196,6 +197,7 @@ extension ApplePlatformActionPerformer {
 // their own, which do the work where they are.
 extension ApplePlatformActionPerformer {
     func checkForUpdates(_ value: CheckForUpdates) { neverAsked(value) }
+    func closeExtensionSidePanel(_ value: CloseExtensionSidePanel) { neverAsked(value) }
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension) { neverAsked(value) }
     func copyFullPageCapture(_ value: CopyFullPageCapture) { neverAsked(value) }
     func openExtensionSidePanel(_ value: OpenExtensionSidePanel) { neverAsked(value) }

@@ -164,6 +164,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
 
     public beginFolderRename(_action: Actions.BeginFolderRename): void {}
 
+    public beginSavedAddressEdit(_action: Actions.BeginSavedAddressEdit): void {}
+
     public beginSidebarPicking(_action: Actions.BeginSidebarPicking): void {}
 
     public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
@@ -313,6 +315,10 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
+    }
+
+    public closeExtensionSidePanel(action: Actions.CloseExtensionSidePanel): void {
         this.neverOffered(action);
     }
 
