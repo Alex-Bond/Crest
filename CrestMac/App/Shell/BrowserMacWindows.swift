@@ -156,10 +156,11 @@ final class BrowserMacWindows {
     init(application: BrowserMacApplication, engineHost: any BrowserMacEngineHost) {
         self.application = application
         self.engineHost = engineHost
-        // A Quick Window can open a foreground tab in the shared store,
-        // which has no window of its own to bring forward.
+        // Page source asked for in a Quick Window can open in the shared
+        // store, which has no window of its own to bring forward. A tab an
+        // agent's page or an extension opens there never brings one up.
         application.browser.core.follow(OfferedPageAdopted.self, owner: self) { [weak self] adopted in
-            guard let self, adopted.shows, self.application.browser.isOpen(as: adopted.windowID) else { return }
+            guard let self, adopted.fromQuickWindow, self.application.browser.isOpen(as: adopted.windowID) else { return }
             showBrowserWindow(for: self.application.browser, copying: nil)
         }
         // A window hears what the core asks of it. The rest is asked of a Quick

@@ -222,6 +222,7 @@ public sealed class OfferedPageTests {
 
         var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
         Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.False(adopted.FromQuickWindow);
         Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
         Assert.Equal(address, CurrentTabs(app, workspace, space).Single(held => held.Id == adopted.TabId).Url);
     }
@@ -244,6 +245,7 @@ public sealed class OfferedPageTests {
 
         var adopted = Assert.Single(app.Drain().OfType<OfferedPageAdopted>());
         Assert.Equal(new AdoptOfferedPage(adopted.PageId, offer.OfferId, profile, IsPrivate: false, window), binding.Commands[^1]);
+        Assert.True(adopted.FromQuickWindow);
         Assert.Equal(space, app.Device.Snapshot(workspace, window)?.ShownSpaceId);
         Assert.Equal(adopted.TabId, app.Device.Snapshot(workspace, window)?.Tab(space));
         Assert.Equal("https://example.com/", app.Pages.Known(quick).DocumentAddress);

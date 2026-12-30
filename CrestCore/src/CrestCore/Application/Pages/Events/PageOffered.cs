@@ -72,7 +72,8 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             if (source is { TabId: null } quick && quick.Transient == TransientPresentation.QuickWindow) {
                 if (!ReferenceEquals(quick.Engine, engine) || quick.ProfileId != ProfileId || !quick.Phase.HoldsEnginePage
                     || pages.Device.ReturnWindow(quick.WorkspaceId, quick.SpaceId, quick.WindowId) is not { } destination
-                    || !(this with { WindowId = destination, SpaceId = quick.SpaceId, Foreground = true }).Adopted(pages, engine, null, turn)) {
+                    || !(this with { WindowId = destination, SpaceId = quick.SpaceId, Foreground = true })
+                        .Adopted(pages, engine, null, turn, fromQuickWindow: true)) {
                     turn.Issue(engine, new RejectOfferedPage(OfferId));
                     return;
                 }
@@ -97,7 +98,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     /// open in that Space, whether the person followed a link, picked it from
     /// the page's menu or the page opened it by itself. One no page is known
     /// for, as an extension's, goes beside the one the window shows.
-    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn) {
+    private bool Adopted(Pages pages, Engine engine, Page? source, CoreTurn turn, bool fromQuickWindow = false) {
         Guid workspaceId, windowId, spaceId;
         Guid? afterTabId;
         if (source is { TabId: { } sourceTab }) {
@@ -131,7 +132,7 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         page.Opened(Url);
         pages.Add(page);
         turn.Changes.Publish(new PageOpened(page.State));
-        turn.Changes.Publish(new OfferedPageAdopted(page.Id, workspaceId, windowId, space.Id, tabId, Foreground));
+        turn.Changes.Publish(new OfferedPageAdopted(page.Id, workspaceId, windowId, space.Id, tabId, Foreground, fromQuickWindow));
         turn.Issue(engine, new AdoptOfferedPage(page.Id, OfferId, page.ProfileId, workspace.IsPrivateBrowsing, windowId));
         return true;
     }

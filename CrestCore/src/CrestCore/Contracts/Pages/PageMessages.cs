@@ -38,9 +38,10 @@ public sealed record NavigationRecorded(Guid PageId, Guid WorkspaceId, Guid Spac
 /// The core adopted a page its engine opened by itself as the page `PageId`
 /// names, owned by the tab `TabId` it opened in `SpaceId` of the workspace
 /// `WorkspaceId`. The window `WindowId` names hosts the page, and shows the
-/// tab when `Shows`.
-public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows)
-    : Change;
+/// tab when `Shows`. `FromQuickWindow` says the person asked for the tab in a
+/// Quick Window, so a browser window has to come forward to show it.
+public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, bool Shows,
+    bool FromQuickWindow) : Change;
 
 /// The core adopted a window the page `SourcePageId` names asked for, which
 /// its engine opened by itself, as the Quick Window page `PageId` names, in
