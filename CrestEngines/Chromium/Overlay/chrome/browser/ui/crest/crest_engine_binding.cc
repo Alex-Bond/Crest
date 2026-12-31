@@ -71,6 +71,7 @@ constexpr uint32_t kLinkShift = 4;
 constexpr uint32_t kLinkMiddleButton = 8;
 constexpr uint32_t kLinkScriptWindow = 16;
 constexpr uint32_t kLinkModifiers = kLinkCommand | kLinkOption | kLinkShift | kLinkMiddleButton;
+constexpr char kFullscreenVideoTabKey[] = "crest.fullscreen_video_tab";
 constexpr char kModifiedLinkTabKey[] = "crest.modified_link_tab";
 
 // How a person followed a link: a trusted top-level click, with the keys and
@@ -634,10 +635,12 @@ void EngineBinding::Adopt(const engine::AdoptOfferedPage& adoption) {
                                                                       .window_id = adoption.window_id,
                                                                       .restore_state = std::nullopt}))
                           .first->second;
+  const bool focus_video_tab = !!contents->TakeUserData(kFullscreenVideoTabKey);
   page.AwaitPlatform();
   Live(page, contents);
   // A held window's link goes ahead in the page the core adopted.
   ReleaseHeldWindow(contents->GetWeakPtr());
+  if (focus_video_tab) FocusVideoTabWindow(GuidText(adoption.window_id));
 }
 
 void EngineBinding::ReleaseHeldWindow(base::WeakPtr<content::WebContents> contents) {
@@ -790,7 +793,7 @@ void EngineBinding::Offer(content::WebContents* contents,
                              .window_id = ParseGuid(window),
                              .space_id = space.empty() ? std::nullopt : ParseGuid(space),
                              .url = url.is_empty() ? std::string("about:blank") : PresentedURL(url),
-                             .foreground = foreground,
+                             .foreground = foreground || contents->GetUserData(kFullscreenVideoTabKey),
                              .places_as_new_tab = places_as_new_tab});
 }
 
@@ -1798,6 +1801,10 @@ bool RouteModifiedLink(content::WebContents* source, content::OpenURLParams& par
     return true;
   }
   return false;
+}
+
+void MarkFullscreenVideoTab(content::NavigationHandle& navigation) {
+  navigation.GetWebContents()->SetUserData(kFullscreenVideoTabKey, std::make_unique<base::SupportsUserData::Data>());
 }
 
 void MarkModifiedLinkTab(content::WebContents* contents) {

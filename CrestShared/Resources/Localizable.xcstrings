@@ -1932,6 +1932,9 @@
     "Allowed on %@" : {
 
     },
+    "Already in Full Screen" : {
+
+    },
     "Already open" : {
 
     },
@@ -6142,6 +6145,9 @@
     "Enter or Exit Full Screen" : {
 
     },
+    "Enter Page Full Screen" : {
+
+    },
     "equals" : {
 
     },
@@ -6252,6 +6258,12 @@
 
     },
     "Exclude %@" : {
+
+    },
+    "Exit and try again" : {
+
+    },
+    "Exit Full Screen" : {
 
     },
     "Expanded" : {
@@ -6959,6 +6971,9 @@
 
     },
     "Full screen" : {
+
+    },
+    "Full Screen" : {
 
     },
     "Full URL" : {

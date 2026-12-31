@@ -15,6 +15,13 @@ struct BrowserMacSiteControlAction {
         guard let engine = controls.otherEngine else { return }
         controls.configuration.page.corePage.move(to: engine)
     }
+    static let pageFullscreen = BrowserMacSiteControlAction(.pageFullscreen) { controls in
+        let page = controls.configuration.page
+        guard page.pageEngine.registration.supports(.pageFullscreen) else { return .notOffered }
+        return SiteControlActionState(isAvailable: page.live.documentURL != nil && !page.isInFullscreenWindow)
+    } run: { controls in
+        controls.configuration.page.engineAdapter.enterPageFullscreen()
+    }
     static let inspectElement = inspector(.inspectElement, panel: .elements)
     static let toggleConsole = inspector(.toggleConsole, panel: .console)
     static let toggleNetworkPanel = inspector(.toggleNetworkPanel, panel: .network)
@@ -28,7 +35,9 @@ struct BrowserMacSiteControlAction {
     }
 
     /// Every action without a command that the Mac runs.
-    static let all = [openInOtherEngine, inspectElement, toggleConsole, toggleNetworkPanel, clearCookiesAndReload]
+    static let all = [
+        openInOtherEngine, pageFullscreen, inspectElement, toggleConsole, toggleNetworkPanel, clearCookiesAndReload,
+    ]
 
     // MARK: - Variables
 

@@ -1,5 +1,12 @@
 import AppKit
 
+/// A separate fullscreen window can show a different page from the
+/// selected tab in its source window.
+@MainActor
+protocol BrowserFullscreenShortcutTarget: AnyObject {
+    var fullscreenShortcutPage: BrowserPage? { get }
+}
+
 /// What the Mac shell asks of the engine that owns the process, beyond what
 /// the core already carries: the little only that engine's own host can do.
 /// Everything else about windows, menus, launch, reopen, external opens and

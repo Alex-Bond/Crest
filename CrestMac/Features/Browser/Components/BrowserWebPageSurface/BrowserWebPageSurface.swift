@@ -66,18 +66,14 @@ struct BrowserWebPageSurface: View {
 
             if let hover = page.linkHover { BrowserLinkHoverPreview(hover: hover) }
 
-            if page.isFindPresented {
-                BrowserFindBar(
-                    port: findPort,
-                    capabilities: capabilities,
-                    isPageActive: isPageActive
-                )
-                .padding(BrowserWebPageSurfaceMetrics.overlayPadding)
-                .frame(
-                    maxWidth: .infinity,
-                    maxHeight: .infinity,
-                    alignment: .topTrailing
-                )
+            if page.isFindPresented && !(page.isInFullscreenWindow && page.engineAdapter.hostsFullscreenOverlay) {
+                BrowserFindBar(page: page, isPageActive: isPageActive)
+                    .padding(BrowserWebPageSurfaceMetrics.overlayPadding)
+                    .frame(
+                        maxWidth: .infinity,
+                        maxHeight: .infinity,
+                        alignment: .topTrailing
+                    )
             }
 
             if !page.visibleEngineInfoBars.isEmpty {
@@ -127,7 +123,7 @@ struct BrowserWebPageSurface: View {
                 BrowserPageSiteRequests(page: page, browser: browser, isPageActive: isPageActive) { requestDepth = $0 }
             }
 
-            if page.isInFullscreenWindow {
+            if page.isInFullscreenWindow && !page.engineAdapter.hostsFullscreenOverlay {
                 BrowserFullscreenWindowPermission(page: page)
                     .pagePermissionHost(page.sitePermissionRequests)
             }
@@ -164,14 +160,6 @@ struct BrowserWebPageSurface: View {
         }
     }
 
-    /// The questions the find bar asks, bound to this surface's page.
-    private var findPort: BrowserFindPort {
-        var port = BrowserFindPort(page: page)
-        port.matches = { page.findMatches }
-        port.focusesQueryField = { page.findFocusesQueryField }
-        return port
-    }
-
     /// What a credential fill prompt asks of this surface's page.
     ///
     /// The zoom is carried because this shell anchors the prompt under the
@@ -200,5 +188,14 @@ struct BrowserWebPageSurface: View {
     /// aimed at with a finger.
     private var capabilities: BrowserInteractionCapabilities {
         BrowserInteractionCapabilities()
+    }
+}
+
+extension BrowserFindBar {
+    init(page: BrowserPage, isPageActive: Bool) {
+        var port = BrowserFindPort(page: page)
+        port.matches = { page.findMatches }
+        port.focusesQueryField = { page.findFocusesQueryField }
+        self.init(port: port, capabilities: BrowserInteractionCapabilities(), isPageActive: isPageActive)
     }
 }

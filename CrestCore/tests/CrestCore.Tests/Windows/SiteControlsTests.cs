@@ -115,6 +115,29 @@ public sealed class SiteControlsTests {
         Assert.Empty(host.App.Query(departure).PageIds);
     }
 
+    /// Full screen follows the engine of the panel's page, including a page without a tab.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PageFullscreenTargetsTheDocumentInSiteControls(bool hostsTab) {
+        using var host = new SiteControlsHost(DevicePlatform.Desktop, hostsTab, pageFullscreen: true);
+        var panel = host.Read();
+        var more = panel.Navigation.ActionList.More.SelectMany(section => section.Actions);
+        var row = Assert.Single(more, row => row.Action == SiteControlAction.PageFullscreen);
+        Assert.True(row.IsAvailable);
+        var requested = Assert.Single(host.App.Send(new PerformSiteControlAction(row.Action, host.Context, panel.Target))
+            .OfType<PlatformActionRequested>());
+        Assert.Equal(host.Window, requested.WindowId);
+        Assert.Equal(host.Page, Assert.IsType<EnterPageFullscreen>(requested.Action).PageId);
+    }
+
+    [Fact]
+    public void PageFullscreenRequiresEngineSupport() {
+        using var host = new SiteControlsHost(DevicePlatform.Desktop);
+        var more = host.Read().Navigation.ActionList.More.SelectMany(section => section.Actions);
+        Assert.DoesNotContain(more, row => row.Action == SiteControlAction.PageFullscreen);
+    }
+
     /// Shares the cleaned address of the page identified by the panel in its owning window.
     [Fact]
     public void WindowsSiteControlsShareTheCurrentCleanedLink() {
@@ -568,11 +591,12 @@ public sealed class SiteControlsTests {
 
         #region Constructors
 
-        internal SiteControlsHost(DevicePlatform? platform = null, bool hostsTab = false) {
+        internal SiteControlsHost(DevicePlatform? platform = null, bool hostsTab = false, bool pageFullscreen = false) {
             App = new CrestApp(new AppConfiguration(StorageDirectory: null, Platform: platform ?? DevicePlatform.Windows));
             Binding = new RecordingEngine();
             Engine = App.RegisterEngine(new EngineRegistration(Kind: EngineKind.Chromium,
-                Capabilities: [.. EngineCapability.Required, EngineCapability.Popups, EngineCapability.ContentBlocking, EngineCapability.Extensions],
+                Capabilities: [.. EngineCapability.Required, EngineCapability.Popups, EngineCapability.ContentBlocking,
+                    EngineCapability.Extensions, .. pageFullscreen ? new[] { EngineCapability.PageFullscreen } : []],
                 IsDefault: true), Binding.Run);
             Workspace = TestWorkspaces.Open(App, TwoSpaceSession(), WorkspaceKind.Persistent);
             Space = App.Workspace(Workspace).Current.Spaces[0].Id;
