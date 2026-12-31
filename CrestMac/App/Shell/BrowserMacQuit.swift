@@ -99,7 +99,7 @@ final class BrowserMacQuit {
                 self.windows.rememberFramesForLaunch()
                 application.rememberWindowsForLaunch()
                 Task { @MainActor in
-                    self.windows.closeQuickWindowsWithoutAsking()
+                    self.windows.closeTransientWindowsWithoutAsking()
                     await self.application.flushPendingPersistenceBeforeQuit()
                     self.hasFinished = true
                     finish(true)

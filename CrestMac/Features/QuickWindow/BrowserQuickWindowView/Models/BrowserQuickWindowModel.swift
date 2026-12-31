@@ -363,7 +363,7 @@ final class BrowserQuickWindowModel {
         guard let chrome, let pages, let page else { return nil }
         return BrowserCommandActions(
             browser: browser, pages: pages, chrome: chrome, windows: windows, isInBrowserWindow: false,
-            targetWindowID: presentedRequest.targetWindowID, quickWindowPage: page, windowsInFront: [.quickWindow])
+            targetWindowID: presentedRequest.targetWindowID, standalonePage: page, windowsInFront: [.quickWindow])
     }
 
     func recordUserActivity() {

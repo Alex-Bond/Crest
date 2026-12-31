@@ -58,8 +58,7 @@ extension BrowserMacShell {
         }
         // Inspector, extension popup and system dialog responders are not a
         // browser workspace. Their editing and close shortcuts stay local.
-        let context = windows.activeContext
-        guard context != nil || windows.isQuickWindowKey else { return false }
+        guard let actions = windows.pageActions(showing: NSApp.keyWindow) else { return false }
         if let command = application.shortcuts.command(for: event, isEnabled: answersKeys(of:)) {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }
@@ -84,7 +83,6 @@ extension BrowserMacShell {
         // extension's binding in the Space of the page in front: a key Quick
         // Window's page, a Peek, or the active tab. It goes ahead of the page,
         // as an extension's shortcut expects.
-        let actions = windows.keyActions
         guard actions.passesUnclaimedKeys, let page = actions.commandPage else { return false }
         return engineHost.handleUnclaimedShortcut(event, page: page)
     }
