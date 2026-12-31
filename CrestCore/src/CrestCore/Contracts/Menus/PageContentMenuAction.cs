@@ -145,7 +145,7 @@ public sealed class PageContentMenuAction {
     /// Does what choosing the row asks, while the page still offers it for
     /// the same link and selection.
     internal void Run(PageContentMenuSubject subject, CommandTurn turn) {
-        if (RequiresInlinePage && subject.Page.Live.Media.HasFlag(PageMediaActivity.Fullscreen)) return;
+        if (RequiresInlinePage && !subject.ShowsTabInWindow) return;
         if (offers(subject)) perform(subject, turn);
     }
 

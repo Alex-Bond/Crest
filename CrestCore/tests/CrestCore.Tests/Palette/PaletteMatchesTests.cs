@@ -146,6 +146,26 @@ public sealed class PaletteMatchesTests {
         }
     }
 
+    [Fact]
+    public void PageFullscreenLeavesThePaletteUntilThePageReturns() {
+        var tab = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(tab, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        device.Register(EngineKind.Chromium, EngineCapability.PageFullscreen);
+        var window = device.Open(space, (space, tab));
+        var snapshot = PageSnapshot.Blank with { Url = "https://home.example/" };
+        var page = device.ShowPage(window, space, tab, snapshot);
+        var origin = new PaletteOrigin(window, space, tab, null, PaletteSurface.Location);
+        bool OffersFullscreen() => Ranked(device.Query(Matching(origin, "fullscreen")))
+            .Any(row => row.Row.Command == BrowserCommand.EnterPageFullscreen);
+
+        Assert.True(OffersFullscreen());
+        device.Report(new PageStateChanged(page, snapshot with { Media = PageMediaActivity.Fullscreen }));
+        Assert.False(OffersFullscreen());
+        device.Report(new PageStateChanged(page, snapshot));
+        Assert.True(OffersFullscreen());
+    }
+
     /// The words a platform hands over once rename and find entries in every
     /// search beside their English names, but cannot offer an unavailable
     /// command.

@@ -28,9 +28,7 @@ struct BrowserMacSiteControlAction {
     }
 
     /// Every action without a command that the Mac runs.
-    static let all = [
-        openInOtherEngine, inspectElement, toggleConsole, toggleNetworkPanel, clearCookiesAndReload,
-    ]
+    static let all = [openInOtherEngine, inspectElement, toggleConsole, toggleNetworkPanel, clearCookiesAndReload]
 
     // MARK: - Variables
 

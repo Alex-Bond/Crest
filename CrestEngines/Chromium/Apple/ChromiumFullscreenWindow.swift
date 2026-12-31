@@ -53,6 +53,11 @@
             return sourceSurface?.page?.pageHost
         }
 
+        private var isWaitingForFullscreenFrame: Bool {
+            !isSourceClosing && loadingLabel != nil && !isEnteringFullscreen && !isExitingFullscreen
+                && pendingPageRestore == nil
+        }
+
         var extensionPopupAnchor: BrowserExtensionPopupAnchor {
             let inset = BrowserRootMetrics.noticeInset
             let point = CGPoint(x: frame.maxX - inset, y: frame.maxY - inset - (screen?.safeAreaInsets.top ?? 0))
@@ -274,11 +279,6 @@
                 DiagnosticLog.pages.notice("Fullscreen frame presentation timed out")
                 sourceSurface?.page?.fullscreenEntryFailed(self)
             }
-        }
-
-        private var isWaitingForFullscreenFrame: Bool {
-            !isSourceClosing && loadingLabel != nil && !isEnteringFullscreen && !isExitingFullscreen
-                && pendingPageRestore == nil
         }
 
         private func observePlayerFrame() {

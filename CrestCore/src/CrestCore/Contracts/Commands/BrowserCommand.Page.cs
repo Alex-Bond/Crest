@@ -101,9 +101,9 @@ public sealed partial class BrowserCommand {
 
     public static readonly BrowserCommand EnterPageFullscreen = new(Kinds.EnterPageFullscreen, name: "enterPageFullscreen",
         CommandSection.Page, title: "Enter Page Full Screen", symbol: "arrow.up.left.and.arrow.down.right",
-        requiredCapability: EngineCapability.PageFullscreen, actsOnPage: true,
+        requiredCapability: EngineCapability.PageFullscreen, actsOnPage: true, waitsInPaletteUntilAvailable: true,
         searchTerms: "enter full screen for the page fullscreen", offersInShortcuts: false, standsInLayout: false,
-        needs: [CommandNeed.InlineDocument, CommandNeed.Engine(EngineCapability.PageFullscreen)],
+        needs: [CommandNeed.Document, CommandNeed.NotFullscreen, CommandNeed.Engine(EngineCapability.PageFullscreen)],
         agents: AgentAccess.NotOffered,
         perform: turn => {
             if (turn.Place.CommandPage is { } page) turn.Request(new EnterPageFullscreen(page.Id));

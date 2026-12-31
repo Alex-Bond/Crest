@@ -1272,6 +1272,22 @@ public sealed class MenuTests {
         }
     }
 
+    /// An inline fullscreen tab has no separate window to defer its menu choice.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BlockElementReachesTheVisibleFullscreenTab(bool windows) {
+        using var host = windows ? MenuFixture.Build(DevicePlatform.Windows, new RecordingEngine())
+            : MenuFixture.Build(DevicePlatform.Desktop, new RecordingEngine(), EngineCapability.PageFullscreen);
+        host.Device.Send(new ShowTab(host.Window, host.Space, host.Shown));
+        var snapshot = PageSnapshot.Blank with { Url = "https://shown.example/", Media = PageMediaActivity.Fullscreen };
+        host.Device.Report(new PageStateChanged(host.Page, snapshot));
+        var query = new PageContentMenu(host.Window, host.Page, "https://linked.example/", null, IsMainFrame: true);
+        var choice = Assert.Single(Choosable(host.Device.Query(query).Trailing)).Choice;
+        var request = Assert.Single(host.Choose(choice).OfType<PlatformActionRequested>());
+        Assert.Equal(new StartElementBlocking(host.Page, FromContextMenu: true), request.Action);
+    }
+
     [Fact]
     public void ADetachedPlayerCanSearchImmediatelyAndBlockElementsAfterItsTabReturns() {
         using var mac = MenuFixture.Build(DevicePlatform.Desktop, new RecordingEngine(), EngineCapability.PageFullscreen);

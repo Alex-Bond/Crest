@@ -37,6 +37,11 @@ internal sealed class PageContentMenuSubject {
     /// Whether the page shows in a tab, rather than in a Quick Window or Peek.
     internal bool HasTab => Page.TabId is not null;
 
+    /// The picker belongs to a visible browser card. A separate player can
+    /// still offer the action while its tab is hidden, then restore it first.
+    internal bool ShowsTabInWindow => WindowId is { } windowId && Page.TabId is { } tabId
+        && App.Device.OnScreen(windowId)?.TabIds.Contains(tabId) == true;
+
     /// Whether the link's rows open it in tabs, of this Space or another,
     /// rather than beside the page.
     internal bool OpensLinksInTabs => Platform.Pages.OpensMenuLinksInTabs;
