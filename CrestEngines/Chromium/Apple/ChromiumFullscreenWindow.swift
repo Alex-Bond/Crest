@@ -1,120 +1,13 @@
 #if CREST_CHROMIUM_HOST
     import SwiftUI
 
-    /// Chromium owns the disclosure lifetime. Keep its flyout in the same
-    /// window as the page so it cannot activate a different Space.
-    @MainActor
-    enum ChromiumFullscreenNotice {
-        private struct Card: View {
-            let origin: String
-            let nested: Bool
-
-            var body: some View {
-                HStack(spacing: CrestSpacing.large) {
-                    Image(systemName: nested ? "exclamationmark.triangle.fill" : "arrow.up.left.and.arrow.down.right")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(nested ? Color.orange : CrestBrandTheme.accentText)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: CrestSpacing.extraExtraSmall) {
-                        if nested {
-                            Text("Already in Full Screen").font(.headline)
-                        } else {
-                            Text("Full Screen").font(.headline)
-                        }
-                        Text(verbatim: origin)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .frame(maxWidth: 260, alignment: .leading)
-                    }
-                    Divider()
-                    HStack(spacing: CrestSpacing.small) {
-                        CrestKeyCaps(caps: [KeyCap(text: nil, name: .escape)])
-                        if nested {
-                            Text("Exit and try again")
-                        } else {
-                            Text("Exit Full Screen")
-                        }
-                    }
-                    .font(.callout)
-                    .fixedSize()
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(CrestSpacing.large)
-                .crestFloatingFlyoutStyle(in: .rect(cornerRadius: CrestRadius.panel))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("fullscreen-notice")
-            }
-        }
-
-        private final class Host: NSHostingView<Card>, CrestFullscreenNotice {
-            override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-            func dismiss(animated: Bool) {
-                if animated, window?.isOnActiveSpace == true {
-                    slide(entering: false)
-                } else {
-                    removeFromSuperview()
-                }
-            }
-
-            func slide(entering: Bool) {
-                guard let layer, let parent = superview, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                else {
-                    if !entering { removeFromSuperview() }
-                    return
-                }
-                // Travel past the top edge, including the safe area. Reverse
-                // the small overshoot on the way out for a brief anticipation.
-                let direction: CGFloat = parent.isFlipped ? -1 : 1
-                let outside = parent.isFlipped ? frame.maxY : parent.bounds.height - frame.minY
-                let bounce = -5 * direction
-                let slide = CAKeyframeAnimation(keyPath: "transform.translation.y")
-                slide.values = entering ? [outside * direction, bounce, 0] : [0, bounce, outside * direction]
-                slide.keyTimes = entering ? [0, 0.68, 1] : [0, 0.32, 1]
-                slide.timingFunctions = [
-                    CAMediaTimingFunction(name: entering ? .easeOut : .easeInEaseOut),
-                    CAMediaTimingFunction(name: entering ? .easeInEaseOut : .easeIn),
-                ]
-                slide.duration = entering ? 0.38 : 0.28
-                CATransaction.begin()
-                if !entering {
-                    slide.isRemovedOnCompletion = false
-                    slide.fillMode = .forwards
-                    CATransaction.setCompletionBlock { [weak self] in
-                        MainActor.assumeIsolated { self?.removeFromSuperview() }
-                    }
-                }
-                layer.add(slide, forKey: "fullscreenNotice")
-                CATransaction.commit()
-            }
-        }
-
-        static func show(on parent: NSView, origin: String, nested: Bool) -> any CrestFullscreenNotice {
-            let host = Host(rootView: Card(origin: origin, nested: nested))
-            host.wantsLayer = true
-            host.translatesAutoresizingMaskIntoConstraints = false
-            parent.addSubview(host)
-            let inset = BrowserRootMetrics.noticeInset
-            NSLayoutConstraint.activate([
-                host.centerXAnchor.constraint(equalTo: parent.centerXAnchor),
-                host.topAnchor.constraint(equalTo: parent.safeAreaLayoutGuide.topAnchor, constant: inset),
-                host.widthAnchor.constraint(lessThanOrEqualTo: parent.widthAnchor, constant: -2 * inset),
-            ])
-            parent.layoutSubtreeIfNeeded()
-            host.slide(entering: true)
-            return host
-        }
-    }
-
     /// Only the engine view travels. Its host can leave and rejoin the original
     /// window as the person switches tabs without hiding the fullscreen page.
     @MainActor
     final class ChromiumFullscreenWindow: NSWindow, BrowserFullscreenShortcutTarget {
         // MARK: - Types
 
-        private struct PlayerOverlay: View {
+        private struct FullscreenOverlay: View {
             let page: BrowserPage
             weak var window: ChromiumFullscreenWindow?
 
@@ -124,7 +17,7 @@
                     if page.isFindPresented {
                         BrowserFindBar(page: page, isPageActive: true)
                             .onDisappear {
-                                guard let window, window.isKeyWindow, let renderer = window.renderer else { return }
+                                guard let window, window.isKeyWindow, let renderer = window.rendererView else { return }
                                 window.makeFirstResponder(renderer)
                             }
                     }
@@ -134,27 +27,30 @@
 
         // MARK: - Variables
 
-        private(set) weak var source: BrowserMacWindow?
-        private weak var surface: ChromiumNativePageView?
+        private(set) weak var sourceWindow: BrowserMacWindow?
+        private weak var sourceSurface: ChromiumNativePageView?
 
-        private weak var renderer: NSView?
-        var hasRenderer: Bool { renderer != nil }
-        private weak var loading: NSView?
-        private weak var exitControl: NSView?
-        private let preview = NSImageView()
-        private var capturePending = false
-        private var placeholder: NSView?
-        private var restoreMoveToActiveSpace = false
-        private var entering = false
-        private var exiting = false
-        private var sourceClosing = false
-        private var restore: (() -> Void)?
+        private weak var rendererView: NSView?
+        var hasRenderer: Bool { rendererView != nil }
+        private weak var loadingLabel: NSView?
+        private weak var exitButton: NSView?
+        private let pagePreview = NSImageView()
+        private var isPreviewCapturePending = false
+        private var sourcePlaceholder: NSView?
+        private var shouldRestoreMoveToActiveSpace = false
+        private var isEnteringFullscreen = false
+        private var isExitingFullscreen = false
+        private(set) var isSourceClosing = false
+        private var pendingPageRestore: (() -> Void)?
 
         override var canBecomeKey: Bool { true }
 
+        var fullscreenSourceWindow: NSWindow? { sourceWindow }
+
         var fullscreenShortcutPage: BrowserPage? {
-            guard !sourceClosing, !exiting, restore == nil, renderer?.window === self else { return nil }
-            return surface?.page?.pageHost
+            guard !isSourceClosing, !isExitingFullscreen, pendingPageRestore == nil, rendererView?.window === self
+            else { return nil }
+            return sourceSurface?.page?.pageHost
         }
 
         var extensionPopupAnchor: BrowserExtensionPopupAnchor {
@@ -165,14 +61,14 @@
 
         // MARK: - Initializers
 
-        init(source: BrowserMacWindow, surface: ChromiumNativePageView) {
-            self.source = source
-            self.surface = surface
+        init(sourceWindow: BrowserMacWindow, sourceSurface: ChromiumNativePageView) {
+            self.sourceWindow = sourceWindow
+            self.sourceSurface = sourceSurface
             // Size the backing window as well as the renderer before Chromium
             // presents. Resizing it during the Space switch can replace the surface.
-            let destination = source.screen?.frame ?? source.frame
+            let screenFrame = sourceWindow.screen?.frame ?? sourceWindow.frame
             super.init(
-                contentRect: destination, styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
+                contentRect: screenFrame, styleMask: [.borderless, .resizable], backing: .buffered, defer: false)
             isReleasedWhenClosed = false
             isRestorable = false
             // Leave the backing clear while AppKit slides the new Space into view.
@@ -180,7 +76,8 @@
             backgroundColor = .clear
             // Order the player over its source before asking for a Space of
             // its own. A primary window would first switch to the desktop.
-            collectionBehavior = source.styleMask.contains(.fullScreen) ? [.fullScreenAuxiliary] : [.fullScreenPrimary]
+            collectionBehavior =
+                sourceWindow.styleMask.contains(.fullScreen) ? [.fullScreenAuxiliary] : [.fullScreenPrimary]
             tabbingMode = .disallowed
             delegate = self
         }
@@ -190,45 +87,47 @@
         // Reservation runs before Chromium applies the fullscreen layout.
         // By the time it reports entry, the page may already show just the player.
         func captureSourcePage() {
-            guard let page = surface?.page?.pageHost else { return }
-            capturePending = true
+            guard let page = sourceSurface?.page?.pageHost else { return }
+            isPreviewCapturePending = true
             page.enginePage.capture(width: 640) { [weak self] data in
-                guard let self else { return }
-                if let data { preview.image = NSImage(data: data) }
-                capturePending = false
-                if renderer != nil { beginEntry() }
+                guard let self, isPreviewCapturePending else { return }
+                if let data { pagePreview.image = NSImage(data: data) }
+                isPreviewCapturePending = false
+                if rendererView != nil { beginEntry() }
             }
         }
 
-        func present(_ view: NSView) {
-            renderer = view
-            guard capturePending else {
+        func present(_ renderer: NSView) {
+            rendererView = renderer
+            guard isPreviewCapturePending else {
                 beginEntry()
                 return
             }
             // Keep the source attached while the copy is pending. Recover if its reply is lost.
             DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(2)) { [weak self] in
-                guard let self, capturePending, renderer != nil else { return }
-                DiagnosticLog.pages.notice("Fullscreen source capture timed out")
-                surface?.page?.fullscreenEntryFailed(self)
+                guard let self, isPreviewCapturePending, rendererView != nil else { return }
+                isPreviewCapturePending = false
+                beginEntry()
             }
         }
 
         private func beginEntry() {
-            guard !sourceClosing, placeholder == nil, let view = renderer, let surface else { return }
-            guard surface.window === source, view.superview === surface else {
-                surface.page?.fullscreenEntryFailed(self)
+            guard !isSourceClosing, sourcePlaceholder == nil, let renderer = rendererView, let sourceSurface else {
                 return
             }
-            let card = NSView(frame: surface.bounds)
-            placeholder = card
-            card.autoresizingMask = [.width, .height]
-            preview.frame = card.bounds
-            preview.imageScaling = .scaleAxesIndependently
-            preview.autoresizingMask = [.width, .height]
-            card.addSubview(preview)
-            addBlur(to: card)
-            let control = NSHostingView(
+            guard sourceSurface.window === sourceWindow, renderer.superview === sourceSurface else {
+                sourceSurface.page?.fullscreenEntryFailed(self)
+                return
+            }
+            let placeholder = NSView(frame: sourceSurface.bounds)
+            sourcePlaceholder = placeholder
+            placeholder.autoresizingMask = [.width, .height]
+            pagePreview.frame = placeholder.bounds
+            pagePreview.imageScaling = .scaleAxesIndependently
+            pagePreview.autoresizingMask = [.width, .height]
+            placeholder.addSubview(pagePreview)
+            addBlur(to: placeholder)
+            let button = NSHostingView(
                 rootView: Button("Exit Full Screen", systemImage: "arrow.down.right.and.arrow.up.left") {
                     [weak self] in
                     self?.requestDocumentExit()
@@ -237,74 +136,78 @@
                 .controlSize(.extraLarge)
                 .padding()
             )
-            let status = NSHostingView(
-                rootView: Text("Loading Full Screen…").font(.headline).foregroundStyle(.white).padding()
+            let label = NSHostingView(
+                rootView: Text("Loading Full Screen…")
+                    .font(.headline)
+                    .foregroundStyle(CrestBrandPalette.paper)
+                    .padding()
             )
-            loading = status
-            exitControl = control
-            control.isHidden = true
-            status.translatesAutoresizingMaskIntoConstraints = false
-            card.addSubview(status)
-            control.translatesAutoresizingMaskIntoConstraints = false
-            card.addSubview(control)
+            loadingLabel = label
+            exitButton = button
+            button.isHidden = true
+            label.translatesAutoresizingMaskIntoConstraints = false
+            placeholder.addSubview(label)
+            button.translatesAutoresizingMaskIntoConstraints = false
+            placeholder.addSubview(button)
             NSLayoutConstraint.activate([
-                status.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-                status.centerYAnchor.constraint(equalTo: card.centerYAnchor),
-                control.centerXAnchor.constraint(equalTo: card.centerXAnchor),
-                control.centerYAnchor.constraint(equalTo: card.centerYAnchor),
+                label.centerXAnchor.constraint(equalTo: placeholder.centerXAnchor),
+                label.centerYAnchor.constraint(equalTo: placeholder.centerYAnchor),
+                button.centerXAnchor.constraint(equalTo: placeholder.centerXAnchor),
+                button.centerYAnchor.constraint(equalTo: placeholder.centerYAnchor),
             ])
-            surface.addSubview(card)
-            view.window?.makeFirstResponder(nil)
-            view.removeFromSuperview()
-            let container = NSView(frame: NSRect(origin: .zero, size: frame.size))
-            container.clipsToBounds = true
-            container.wantsLayer = true
-            container.layer?.masksToBounds = true
-            view.wantsLayer = true
-            view.frame = container.bounds
-            view.autoresizingMask = [.width, .height]
-            container.addSubview(view)
-            if let page = surface.page?.pageHost {
+            sourceSurface.addSubview(placeholder)
+            renderer.window?.makeFirstResponder(nil)
+            renderer.removeFromSuperview()
+            let fullscreenContent = NSView(frame: NSRect(origin: .zero, size: frame.size))
+            fullscreenContent.clipsToBounds = true
+            fullscreenContent.wantsLayer = true
+            fullscreenContent.layer?.masksToBounds = true
+            renderer.wantsLayer = true
+            renderer.frame = fullscreenContent.bounds
+            renderer.autoresizingMask = [.width, .height]
+            fullscreenContent.addSubview(renderer)
+            if let page = sourceSurface.page?.pageHost {
                 let overlay = NSHostingView(
-                    rootView: PlayerOverlay(page: page, window: self).pagePermissionHost(page.sitePermissionRequests))
-                BrowserFullscreenWindowPermission.mount(overlay, on: container)
+                    rootView: FullscreenOverlay(page: page, window: self).pagePermissionHost(
+                        page.sitePermissionRequests))
+                BrowserFullscreenWindowPermission.mount(overlay, on: fullscreenContent)
             }
-            contentView = container
+            contentView = fullscreenContent
             alphaValue = 0
-            if let destination = source?.screen?.frame, frame != destination {
-                setFrame(destination, display: false, animate: false)
+            if let screenFrame = sourceWindow?.screen?.frame, frame != screenFrame {
+                setFrame(screenFrame, display: false, animate: false)
             }
             // Otherwise closing a separate DevTools window can bring the
             // Quick Window's placeholder into the player's Space.
-            if let source, source.collectionBehavior.contains(.moveToActiveSpace) {
-                source.collectionBehavior.remove(.moveToActiveSpace)
-                restoreMoveToActiveSpace = true
+            if let sourceWindow, sourceWindow.collectionBehavior.contains(.moveToActiveSpace) {
+                sourceWindow.collectionBehavior.remove(.moveToActiveSpace)
+                shouldRestoreMoveToActiveSpace = true
             }
             makeKeyAndOrderFront(nil)
-            makeFirstResponder(view)
+            makeFirstResponder(renderer)
             preparePlayer()
         }
 
-        private func addBlur(to card: NSView) {
-            let blur = NSVisualEffectView(frame: card.bounds)
+        private func addBlur(to placeholder: NSView) {
+            let blur = NSVisualEffectView(frame: placeholder.bounds)
             blur.blendingMode = .withinWindow
             blur.material = .hudWindow
             blur.state = .active
             blur.autoresizingMask = [.width, .height]
-            card.addSubview(blur)
+            placeholder.addSubview(blur)
         }
 
         // If AppKit is already switching Spaces, keep the renderer in place
         // until that transition finishes. Otherwise just close the player.
-        func restoreAfterExit(_ action: @escaping () -> Void) {
-            restore = action
-            if !entering, !exiting { completeExit() }
+        func restoreAfterExit(_ restorePage: @escaping () -> Void) {
+            pendingPageRestore = restorePage
+            if !isEnteringFullscreen, !isExitingFullscreen { completeExit() }
         }
 
         // AppKit can move the player back to the desktop before it announces
         // fullscreen exit. A disposed page may never receive that notification.
         func hideForSourceClose() {
-            sourceClosing = true
+            isSourceClosing = true
             animationBehavior = .none
             alphaValue = 0
         }
@@ -312,39 +215,41 @@
         // The fullscreen window may be on another Space. Exit through the
         // document first so Chromium releases exclusive access there.
         func requestDocumentExit() {
-            guard !exiting else { return }
+            guard !isExitingFullscreen else { return }
             // A closing Peek may still be on Chromium's event stack.
             DispatchQueue.main.async { [weak self] in
-                guard let self, !exiting, let page = surface?.page, page.hasFullscreenWindow else { return }
+                guard let self, !isExitingFullscreen, let page = sourceSurface?.page, page.hasFullscreenWindow else {
+                    return
+                }
                 if !page.exitContentFullscreen() { requestExit() }
             }
         }
 
         private func requestExit() {
-            guard !entering, !exiting, styleMask.contains(.fullScreen) else { return }
+            guard !isEnteringFullscreen, !isExitingFullscreen, styleMask.contains(.fullScreen) else { return }
             toggleFullScreen(nil)
         }
 
         private func completeExit() {
-            let action = restore
-            restore = nil
-            action?()
+            let restorePage = pendingPageRestore
+            pendingPageRestore = nil
+            restorePage?()
         }
 
         func finish() {
-            renderer = nil
-            loading = nil
-            restore = nil
+            rendererView = nil
+            loadingLabel = nil
+            pendingPageRestore = nil
             delegate = nil
             // Let AppKit choose the next key window and Space.
             orderOut(nil)
             close()
-            if restoreMoveToActiveSpace {
-                source?.collectionBehavior.insert(.moveToActiveSpace)
-                restoreMoveToActiveSpace = false
+            if shouldRestoreMoveToActiveSpace {
+                sourceWindow?.collectionBehavior.insert(.moveToActiveSpace)
+                shouldRestoreMoveToActiveSpace = false
             }
-            placeholder?.removeFromSuperview()
-            placeholder = nil
+            sourcePlaceholder?.removeFromSuperview()
+            sourcePlaceholder = nil
             contentView = nil
         }
 
@@ -353,33 +258,34 @@
         // Keep the player on the source Space until Chromium presents at the
         // destination size. A cancelled request must never switch Spaces later.
         private func preparePlayer() {
-            guard let renderer, let contentView else { return }
-            contentView.lay(renderer, over: contentView.bounds)
-            renderer.layoutSubtreeIfNeeded()
+            guard let rendererView, let contentView else { return }
+            contentView.lay(rendererView, over: contentView.bounds)
+            rendererView.layoutSubtreeIfNeeded()
             observePlayerFrame()
             // A replaced surface can drop its one-shot presentation callback.
             // Re-arm it once on the current compositor without extending the deadline.
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(500)) { [weak self] in
-                guard let self, waitingForFrame else { return }
+                guard let self, isWaitingForFullscreenFrame else { return }
                 DiagnosticLog.pages.notice("Retrying fullscreen frame observation")
                 observePlayerFrame()
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(2)) { [weak self] in
-                guard let self, waitingForFrame else { return }
+                guard let self, isWaitingForFullscreenFrame else { return }
                 DiagnosticLog.pages.notice("Fullscreen frame presentation timed out")
-                surface?.page?.fullscreenEntryFailed(self)
+                sourceSurface?.page?.fullscreenEntryFailed(self)
             }
         }
 
-        private var waitingForFrame: Bool {
-            !sourceClosing && loading != nil && !entering && !exiting && restore == nil
+        private var isWaitingForFullscreenFrame: Bool {
+            !isSourceClosing && loadingLabel != nil && !isEnteringFullscreen && !isExitingFullscreen
+                && pendingPageRestore == nil
         }
 
         private func observePlayerFrame() {
             guard let size = contentView?.bounds.size else { return }
-            surface?.page?.observeFullscreenFrame(size: size) { [weak self] in
-                guard let self, waitingForFrame, contentView?.bounds.size == size else { return }
-                entering = true
+            sourceSurface?.page?.observeFullscreenFrame(size: size) { [weak self] in
+                guard let self, isWaitingForFullscreenFrame, contentView?.bounds.size == size else { return }
+                isEnteringFullscreen = true
                 collectionBehavior = [.fullScreenPrimary]
                 toggleFullScreen(nil)
             }
@@ -392,50 +298,51 @@
         func customWindowsToEnterFullScreen(for window: NSWindow) -> [NSWindow]? { [self] }
 
         func window(_ window: NSWindow, startCustomAnimationToEnterFullScreenWithDuration duration: TimeInterval) {
-            guard !sourceClosing, restore == nil, !exiting, let layer = contentView?.layer else { return }
+            guard !isSourceClosing, pendingPageRestore == nil, !isExitingFullscreen, let layer = contentView?.layer
+            else { return }
             if duration > 0, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 // AppKit can anchor the content layer at a corner. Keep the screen center fixed.
-                let scale: CGFloat = 0.8
+                let scale = CrestMotion.entranceScale
                 let dx = (0.5 - layer.anchorPoint.x) * layer.bounds.width * (1 - scale)
                 let dy = (0.5 - layer.anchorPoint.y) * layer.bounds.height * (1 - scale)
-                let start = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
+                let initialTransform = CATransform3DScale(CATransform3DMakeTranslation(dx, dy, 0), scale, scale, 1)
                 let zoom = CABasicAnimation(keyPath: "sublayerTransform")
-                zoom.fromValue = NSValue(caTransform3D: start)
+                zoom.fromValue = NSValue(caTransform3D: initialTransform)
                 zoom.toValue = NSValue(caTransform3D: CATransform3DIdentity)
                 zoom.duration = duration
                 let fade = CABasicAnimation(keyPath: "opacity")
                 fade.fromValue = 0
                 fade.toValue = 1
                 fade.duration = duration
-                let entry = CAAnimationGroup()
-                entry.animations = [zoom, fade]
-                entry.duration = duration
-                entry.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                layer.add(entry, forKey: "fullscreenEntry")
+                let entryAnimation = CAAnimationGroup()
+                entryAnimation.animations = [zoom, fade]
+                entryAnimation.duration = duration
+                entryAnimation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                layer.add(entryAnimation, forKey: "fullscreenEntry")
             }
             alphaValue = 1
         }
 
         func windowDidEnterFullScreen(_ notification: Notification) {
-            entering = false
-            if restore != nil {
+            isEnteringFullscreen = false
+            if pendingPageRestore != nil {
                 DispatchQueue.main.async { [weak self] in self?.completeExit() }
                 return
             }
-            guard !sourceClosing else { return }
+            guard !isSourceClosing else { return }
             contentView?.layer?.removeAnimation(forKey: "fullscreenEntry")
             alphaValue = 1
             backgroundColor = .black
             isOpaque = true
-            loading?.removeFromSuperview()
-            loading = nil
-            exitControl?.isHidden = false
+            loadingLabel?.removeFromSuperview()
+            loadingLabel = nil
+            exitButton?.isHidden = false
         }
 
         func windowDidFailToEnterFullScreen(_ window: NSWindow) {
-            entering = false
+            isEnteringFullscreen = false
             // AppKit will not deliver a did-exit notification for failed entry.
-            surface?.page?.fullscreenEntryFailed(self)
+            sourceSurface?.page?.fullscreenEntryFailed(self)
         }
 
         func customWindowsToExitFullScreen(for window: NSWindow) -> [NSWindow]? { [self] }
@@ -445,20 +352,20 @@
         }
 
         func windowWillExitFullScreen(_ notification: Notification) {
-            exiting = true
+            isExitingFullscreen = true
             alphaValue = 0
         }
 
         func windowDidExitFullScreen(_ notification: Notification) {
-            entering = false
-            exiting = false
+            isEnteringFullscreen = false
+            isExitingFullscreen = false
             // Let Chromium observe the transition before changing window routing.
             DispatchQueue.main.async { [weak self] in self?.completeExit() }
         }
 
         func windowDidFailToExitFullScreen(_ window: NSWindow) {
-            if !sourceClosing { alphaValue = 1 }
-            exiting = false
+            if !isSourceClosing { alphaValue = 1 }
+            isExitingFullscreen = false
             completeExit()
         }
 

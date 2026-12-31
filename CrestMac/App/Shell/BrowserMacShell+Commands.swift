@@ -61,7 +61,7 @@ extension BrowserMacShell {
         if let player = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget {
             guard let page = player.fullscreenShortcutPage else { return false }
             if let command = application.shortcuts.command(for: event, isEnabled: answersKeys(of:)) {
-                guard command.isPageFindCommand else { return false }
+                guard command.followsFullscreenPage else { return false }
                 perform(command, fromKeys: true)
                 return true
             }

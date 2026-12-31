@@ -665,7 +665,7 @@
   },
   "content/public/browser/render_widget_host_view_mac_delegate.h": {
     "before": "323a55b92f703f1ffc45e3d3e8b950fc54e4798c235edc6ad2d4e7b32e0ce906",
-    "after": "61dcaa673b25a4a51c085c17624cea14453f3ff4cd5a1e5d515d2b77657c257f"
+    "after": "39d656a42b5ef95f31d4ccf283137aaa9d6ea533b652c78e7d6e67baf73ae5ad"
   },
   "components/remote_cocoa/app_shim/window_occlusion_checker_mac.mm": {
     "before": "90f55358be090bc45ceb680708a48cd7310d3ee4d41be1eae640f8b2eb72f7b9",

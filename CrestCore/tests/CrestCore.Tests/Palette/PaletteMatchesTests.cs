@@ -125,6 +125,27 @@ public sealed class PaletteMatchesTests {
         Assert.Equal("https://www.google.com/search?q=fresh%20coffee", Assert.IsType<PaletteAddressTarget>(search.Commit.Target).Address);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PageFullscreenIsOfferedOnlyWhenSupported(bool supported) {
+        var tab = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(tab, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        device.Register(EngineKind.Chromium, supported ? [EngineCapability.PageFullscreen] : []);
+        var window = device.Open(space, (space, tab));
+        var origin = new PaletteOrigin(window, space, tab, null, PaletteSurface.Location);
+
+        foreach (var text in new[] { "fullscreen", "full screen", "enter full screen for the page" }) {
+            var rows = Ranked(device.Query(Matching(origin, text)));
+            var matches = rows.Where(row => row.Row.Command == BrowserCommand.EnterPageFullscreen);
+            if (supported)
+                Assert.Equal(BrowserCommand.EnterPageFullscreen, Assert.IsType<PaletteCommandMove>(Assert.Single(matches).Primary.Move).Command);
+            else
+                Assert.Empty(matches);
+        }
+    }
+
     /// The words a platform hands over once rename and find entries in every
     /// search beside their English names, but cannot offer an unavailable
     /// command.

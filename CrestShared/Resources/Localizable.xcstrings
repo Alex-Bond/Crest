@@ -6142,6 +6142,9 @@
     "Enter Full Screen" : {
 
     },
+    "enter full screen for the page fullscreen" : {
+
+    },
     "Enter or Exit Full Screen" : {
 
     },
@@ -8348,6 +8351,9 @@
 
     },
     "Loading" : {
+
+    },
+    "Loading Full Screen…" : {
 
     },
     "Loading Languages…" : {

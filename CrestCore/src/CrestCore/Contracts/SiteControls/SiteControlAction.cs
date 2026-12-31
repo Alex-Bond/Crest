@@ -127,11 +127,7 @@ public sealed class SiteControlAction {
 
     public static readonly SiteControlAction PageFullscreen = new(name: "pageFullscreen", SiteControlActionGroup.Page,
         title: "Enter Page Full Screen", shortTitle: "Full Screen", symbol: "arrow.up.left.and.arrow.down.right",
-        requiredCapability: EngineCapability.PageFullscreen,
-        perform: turn => {
-            if (turn.Place.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.PageFullscreen))
-                turn.Request(new EnterPageFullscreen(page.Id));
-        });
+        command: BrowserCommand.EnterPageFullscreen);
 
     public static IReadOnlyList<SiteControlAction> All { get; } = [
         CopyLink, CopyLinkAsMarkdown, CopyTitle, ShowQRCode, Share, CapturePage, Print, ExportPDF, SaveWebArchive, PinTab,

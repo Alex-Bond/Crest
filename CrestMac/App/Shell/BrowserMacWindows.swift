@@ -137,11 +137,11 @@ final class BrowserMacWindows {
     /// Only Find follows the renderer into its own Space. Keep the source
     /// window's command performer even if another tab is now selected there.
     func actions(for command: BrowserCommand) -> BrowserCommandActions? {
-        guard command.isPageFindCommand, let player = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget
+        guard command.followsFullscreenPage, let player = NSApp.keyWindow as? any BrowserFullscreenShortcutTarget
         else { return keyActions }
-        guard let page = player.fullscreenShortcutPage, var actions = actions(showing: page.nativeView.window)
+        guard let page = player.fullscreenShortcutPage, var actions = actions(showing: player.fullscreenSourceWindow)
         else { return nil }
-        actions.fullscreenPage = page
+        actions.fullscreenShortcutPage = page
         return actions
     }
 

@@ -20,12 +20,13 @@ struct BrowserFullscreenWindowPermission: NSViewRepresentable {
         return NSView()
     }
 
-    static func mount(_ card: NSView, on webView: NSView) {
-        card.translatesAutoresizingMaskIntoConstraints = false
-        webView.addSubview(card)
+    static func mount(_ overlay: NSView, on container: NSView) {
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        container.addSubview(overlay)
         NSLayoutConstraint.activate([
-            card.topAnchor.constraint(equalTo: webView.topAnchor, constant: BrowserRootMetrics.noticeInset),
-            card.trailingAnchor.constraint(equalTo: webView.trailingAnchor, constant: -BrowserRootMetrics.noticeInset),
+            overlay.topAnchor.constraint(equalTo: container.topAnchor, constant: BrowserRootMetrics.noticeInset),
+            overlay.trailingAnchor.constraint(
+                equalTo: container.trailingAnchor, constant: -BrowserRootMetrics.noticeInset),
         ])
     }
 

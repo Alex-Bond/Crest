@@ -68,6 +68,10 @@ internal sealed class CommandNeed {
     /// A page with a document, a Peek's over any tab included.
     internal static readonly CommandNeed Document = OnPage(page => page.HasDocument, new NoPageShown());
 
+    internal static readonly CommandNeed InlineDocument = AtPlace(
+        place => place.CommandPage is { HasDocument: true } page && !page.Live.Media.HasFlag(PageMediaActivity.Fullscreen),
+        _ => new NoPageShown());
+
     internal static readonly CommandNeed Finding = OnPage(page => page.CanFindAgain, new NothingToFindAgain());
 
     internal static readonly CommandNeed OwnZoom = OnPage(page => !page.HasDeveloperViewport, new ZoomsWithViewport());

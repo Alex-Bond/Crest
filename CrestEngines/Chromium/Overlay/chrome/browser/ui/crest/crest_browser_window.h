@@ -141,7 +141,7 @@ class CrestLocationBar : public LocationBar {
 class CrestExclusiveAccessContext : public ExclusiveAccessContext {
  public:
   explicit CrestExclusiveAccessContext(Browser* browser);
-  CrestExclusiveAccessContext(content::WebContents* player, gfx::NativeWindow window);
+  CrestExclusiveAccessContext(content::WebContents* player_contents, gfx::NativeWindow window);
   ExclusiveAccessManager* manager() const;
   ~CrestExclusiveAccessContext() override;
 
@@ -177,7 +177,7 @@ class CrestExclusiveAccessContext : public ExclusiveAccessContext {
   gfx::NativeWindow Window() const;
   Browser* browser_;
   // A separate player never borrows the active tab or the browser's window.
-  base::WeakPtr<content::WebContents> player_;
+  base::WeakPtr<content::WebContents> player_contents_;
   gfx::NativeWindow player_window_;
   std::unique_ptr<ExclusiveAccessManager> player_manager_;
   // The page shown fullscreen, from its request until its fullscreen ends.

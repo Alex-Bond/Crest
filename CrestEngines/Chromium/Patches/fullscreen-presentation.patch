@@ -176,7 +176,7 @@
 +// closure when the player is attached or entry is cancelled.
 +CONTENT_EXPORT base::OnceClosure DeferFullscreenLayout(RenderWidgetHostView* view);
 +
-+// An early reveal hint for an embedded fullscreen surface. The callback may
++// Report a presented frame at the requested size. The callback may
 +// be dropped if the widget disappears or changes size during presentation.
 +CONTENT_EXPORT void ObserveFullscreenFrame(RenderWidgetHostView* widget_view,
 +                                          NSSize size,

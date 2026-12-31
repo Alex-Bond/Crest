@@ -36,13 +36,15 @@
         /// host told twice, asks once.
         private var isShown = false
         /// Reserved on Chromium’s request, presented once its event stack unwinds.
-        @ObservationIgnored private var fullscreen: ChromiumFullscreenWindow?
-        private weak var returnAfterPeek: ChromiumNativePage?
-        var hasFullscreenWindow: Bool { fullscreen != nil }
+        @ObservationIgnored private var fullscreenWindow: ChromiumFullscreenWindow?
+        @ObservationIgnored private var commandAfterFullscreenExit: DispatchWorkItem?
+        private weak var pageUnderPeek: ChromiumNativePage?
+        var hasFullscreenWindow: Bool { fullscreenWindow != nil }
         private(set) var disposed = false
         /// Whether the page shows in a window now, as asking about it needs.
         var isOnScreen: Bool {
-            !disposed && isShown && (fullscreen != nil || (surface.presentation == .presented && surface.window != nil))
+            !disposed && isShown
+                && (fullscreenWindow != nil || (surface.presentation == .presented && surface.window != nil))
         }
         @ObservationIgnored private var externalApplication: (dismissal: BrowserPromptDismissal, isCurrent: () -> Bool)?
         /// What waits for the engine: each script evaluation by its identity.
@@ -131,7 +133,7 @@
         /// never takes focus. A host whose Space is off screen keeps the page
         /// hidden from the engine.
         func attachIfPossible(takingFocus takesFocus: Bool = true) {
-            guard fullscreen == nil else { return }
+            guard fullscreenWindow == nil else { return }
             guard !disposed, created, let window = surface.window,
                 let windowID = (window as? BrowserMacWindow)?.windowID, let pages
             else { return }
@@ -144,8 +146,8 @@
                 let view = host?.view(forPage: pageID)
             else { return }
             embed(view)
-            guard !isShown else { return }
-            show(in: window, takingFocus: takesFocus && surface.presentation == .presented)
+            if !isShown { show(in: window, takingFocus: takesFocus && surface.presentation == .presented) }
+            resumeFullscreenCommandIfPresented()
         }
 
         /// The host showing the page's view changed how it shows it, as its
@@ -154,7 +156,7 @@
         /// screen through a swipe is shown again as the Space settles, which
         /// focuses it as it would a page coming on screen.
         func presentationDidChange(takingFocus takesFocus: Bool) {
-            guard fullscreen == nil else { return }
+            guard fullscreenWindow == nil else { return }
             guard surface.presentation != .hidden else {
                 detach()
                 return
@@ -163,6 +165,7 @@
                 attachIfPossible(takingFocus: takesFocus)
                 return
             }
+            resumeFullscreenCommandIfPresented()
             guard takesFocus, let window = surface.window else { return }
             show(in: window, takingFocus: true)
         }
@@ -171,7 +174,8 @@
         /// shows: its render view takes the keys. AppKit alone would stop at
         /// the engine's outer view, which holds focus without passing keys on.
         func focusShownPage() -> Bool {
-            guard fullscreen == nil, isShown, surface.presentation == .presented, let window = surface.window else {
+            guard fullscreenWindow == nil, isShown, surface.presentation == .presented, let window = surface.window
+            else {
                 return false
             }
             show(in: window, takingFocus: true)
@@ -183,15 +187,15 @@
         /// hidden tab when it removes the Peek from its tab strip. The page
         /// takes the keyboard only when the Peek held it.
         func restorePresentation(replacing peek: ChromiumNativePage) -> Bool {
-            guard fullscreen == nil, isShown, surface.presentation == .presented, let window = surface.window,
+            guard fullscreenWindow == nil, isShown, surface.presentation == .presented, let window = surface.window,
                 peek.isShown, peek.surface.window === window, profileID == peek.profileID
             else { return false }
             // A promoted Peek can outlive its closing animation. Let Chromium
             // release the document before giving its window back to the tab.
-            if let presentation = peek.fullscreen {
-                peek.returnAfterPeek = self
-                presentation.hideForSourceClose()
-                presentation.requestDocumentExit()
+            if let peekFullscreenWindow = peek.fullscreenWindow {
+                peek.pageUnderPeek = self
+                peekFullscreenWindow.hideForSourceClose()
+                peekFullscreenWindow.requestDocumentExit()
             }
             let responder = window.firstResponder as? NSView
             show(in: window, takingFocus: responder?.isDescendant(of: peek.surface) == true)
@@ -230,30 +234,32 @@
         // MARK: - Actions - Fullscreen
 
         func observeFullscreenFrame(size: CGSize, presented: @escaping @MainActor () -> Void) {
-            guard !disposed, fullscreen != nil else { return }
+            guard !disposed, fullscreenWindow != nil else { return }
             host?.observeFullscreenFrame(page: pageID, size: size, presented: presented)
         }
 
         func enterPageFullscreen() {
-            guard !disposed, fullscreen == nil else { return }
+            guard !disposed, fullscreenWindow == nil else { return }
             host?.enterPageFullscreen(page: pageID)
         }
 
         func exitContentFullscreen() -> Bool {
-            !disposed && fullscreen != nil && host?.exitContentFullscreen(page: pageID) == true
+            !disposed && fullscreenWindow != nil && host?.exitContentFullscreen(page: pageID) == true
         }
 
         /// Tabs that reveal their sidebar need the browser chrome in the same
         /// Space. An already fullscreen browser always keeps its own Space.
         func reserveFullscreenWindow(wholePage: Bool) -> ChromiumFullscreenWindow? {
-            if let fullscreen { return fullscreen }
-            guard isOnScreen, let source = surface.window as? BrowserMacWindow,
-                wholePage || source.styleMask.contains(.fullScreen) || !SidebarFullscreenRevealPreference.isEnabled
+            if let fullscreenWindow { return fullscreenWindow }
+            guard isOnScreen, let sourceWindow = surface.window as? BrowserMacWindow,
+                wholePage || sourceWindow.styleMask.contains(.fullScreen)
+                    || !SidebarFullscreenRevealPreference.isEnabled
                     || pageHost?.corePage.state?.tabID == nil,
                 host?.view(forPage: pageID)?.superview === surface
             else { return nil }
-            let window = ChromiumFullscreenWindow(source: source, surface: surface)
-            fullscreen = window
+            let window = ChromiumFullscreenWindow(sourceWindow: sourceWindow, sourceSurface: surface)
+            commandAfterFullscreenExit = nil
+            fullscreenWindow = window
             window.captureSourcePage()
             return window
         }
@@ -270,19 +276,35 @@
 
         private func finishFullscreen(_ window: ChromiumFullscreenWindow, activate: Bool) {
             observer(BrowserPageFullscreenWindowChanged(isActive: false))
-            host?.releaseFullscreenWindow(page: pageID, activate: activate)
+            let command = host?.releaseFullscreenWindow(page: pageID, activate: activate)
             window.finish()
-            fullscreen = nil
+            fullscreenWindow = nil
+            guard let command, !disposed, !window.isSourceClosing, pageUnderPeek == nil else { return }
+            let pendingCommand = DispatchWorkItem(block: command)
+            commandAfterFullscreenExit = pendingCommand
+            // A locked Space or a removed tab may never present the page again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(3)) { [weak self, weak pendingCommand] in
+                if self?.commandAfterFullscreenExit === pendingCommand { self?.commandAfterFullscreenExit = nil }
+            }
+        }
+
+        private func resumeFullscreenCommandIfPresented() {
+            guard let pendingCommand = commandAfterFullscreenExit, isShown, surface.presentation == .presented,
+                let window = surface.window, host?.view(forPage: pageID)?.window === window
+            else { return }
+            commandAfterFullscreenExit = nil
+            window.makeKeyAndOrderFront(nil)
+            pendingCommand.perform()
         }
 
         func fullscreenEntryFailed(_ window: ChromiumFullscreenWindow) {
-            guard fullscreen === window else { return }
+            guard fullscreenWindow === window else { return }
             _ = exitContentFullscreen()
             restoreFromFullscreen(window)
         }
 
         func contentFullscreenChanged(_ active: Bool) {
-            guard let window = fullscreen else {
+            guard let window = fullscreenWindow else {
                 observer(BrowserPageContentFullscreenChanged(isActive: active))
                 return
             }
@@ -297,28 +319,35 @@
         }
 
         func restoreFromFullscreen(_ window: ChromiumFullscreenWindow) {
-            guard fullscreen === window else { return }
-            let owner = surface.superview as? BrowserWebHostView
-            let visible = owner?.window != nil && owner?.presentation == .presented
-            finishFullscreen(window, activate: visible && returnAfterPeek == nil)
-            if let tab = returnAfterPeek {
-                returnAfterPeek = nil
-                if let source = window.source, tab.surface.window === source, tab.isOnScreen, !tab.hasFullscreenWindow {
+            guard fullscreenWindow === window else { return }
+            let sourceHost = surface.superview as? BrowserWebHostView
+            let isSourcePresented = sourceHost?.window != nil && sourceHost?.presentation == .presented
+            finishFullscreen(window, activate: isSourcePresented && pageUnderPeek == nil)
+            if let underlyingPage = pageUnderPeek {
+                pageUnderPeek = nil
+                if let sourceWindow = window.sourceWindow, underlyingPage.surface.window === sourceWindow,
+                    underlyingPage.isOnScreen, !underlyingPage.hasFullscreenWindow
+                {
                     detach()
-                    tab.show(in: source, takingFocus: false)
+                    underlyingPage.show(in: sourceWindow, takingFocus: false)
                     return
                 }
             }
+            // Only an explicit command needs to select the tab. Escape leaves focus to macOS.
+            if commandAfterFullscreenExit != nil, !isSourcePresented, let pageHost {
+                pageHost.host?.activateSourcePage(pageHost)
+            }
             // A dismantled host parks its view invisibly in the window for a
             // few frames. Reattaching there would select a background tab.
-            guard let host = surface.superview as? BrowserWebHostView, host.window != nil,
-                host.presentation != .hidden
+            guard let currentHost = surface.superview as? BrowserWebHostView, currentHost.window != nil,
+                currentHost.presentation != .hidden
             else {
                 detach()
                 return
             }
-            if host.window === window.source, let view = self.host?.view(forPage: pageID) {
+            if currentHost.window === window.sourceWindow, let view = self.host?.view(forPage: pageID) {
                 embed(view)
+                resumeFullscreenCommandIfPresented()
             } else {
                 attachIfPossible(takingFocus: false)
             }
@@ -450,7 +479,7 @@
 
         /// A page still being created takes the zoom once it exists.
         func detach() {
-            guard fullscreen == nil else { return }
+            guard fullscreenWindow == nil else { return }
             guard created, isShown else { return }
             isShown = false
             externalApplication?.dismissal.dismiss()
@@ -464,9 +493,10 @@
         func dispose() {
             guard !disposed else { return }
             disposed = true
-            if let fullscreen {
-                fullscreen.hideForSourceClose()
-                finishFullscreen(fullscreen, activate: false)
+            commandAfterFullscreenExit = nil
+            if let fullscreenWindow {
+                fullscreenWindow.hideForSourceClose()
+                finishFullscreen(fullscreenWindow, activate: false)
             }
             externalApplication?.dismissal.dismiss()
             BrowserExtensionSidePanelHosts.release(pageID)

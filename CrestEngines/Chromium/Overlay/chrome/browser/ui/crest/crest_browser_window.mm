@@ -439,10 +439,10 @@ CrestExclusiveAccessContext::CrestExclusiveAccessContext(Browser* browser)
   window_fullscreen_observers_ = (__bridge_retained void*)observers;
 }
 
-CrestExclusiveAccessContext::CrestExclusiveAccessContext(content::WebContents* player,
+CrestExclusiveAccessContext::CrestExclusiveAccessContext(content::WebContents* player_contents,
                                                          gfx::NativeWindow window)
     : CrestExclusiveAccessContext(nullptr) {
-  player_ = player->GetWeakPtr();
+  player_contents_ = player_contents->GetWeakPtr();
   player_window_ = window;
   player_manager_ = std::make_unique<ExclusiveAccessManager>(this);
 }
@@ -465,7 +465,7 @@ CrestExclusiveAccessContext::~CrestExclusiveAccessContext() {
 }
 
 Profile* CrestExclusiveAccessContext::GetProfile() {
-  return browser_ ? browser_->GetProfile() : Profile::FromBrowserContext(player_->GetBrowserContext());
+  return browser_ ? browser_->GetProfile() : Profile::FromBrowserContext(player_contents_->GetBrowserContext());
 }
 
 bool CrestExclusiveAccessContext::IsFullscreen() const {
@@ -572,7 +572,7 @@ bool CrestExclusiveAccessContext::IsExclusiveAccessBubbleDisplayed() const {
 void CrestExclusiveAccessContext::OnExclusiveAccessUserInput() {}
 
 content::WebContents* CrestExclusiveAccessContext::GetWebContentsForExclusiveAccess() {
-  return browser_ ? browser_->tab_strip_model()->GetActiveWebContents() : player_.get();
+  return browser_ ? browser_->tab_strip_model()->GetActiveWebContents() : player_contents_.get();
 }
 
 bool CrestExclusiveAccessContext::CanUserEnterFullscreen() const {
@@ -588,8 +588,8 @@ bool CrestExclusiveAccessContext::CanUserExitFullscreen() const {
 }
 
 void CrestExclusiveAccessContext::ShowNestedFullscreenWarning() {
-  if (player_ && Window().GetNativeNSWindow().isOnActiveSpace) {
-    ShowFullscreenDisclosure(url::Origin::Create(player_->GetLastCommittedURL()),
+  if (player_contents_ && Window().GetNativeNSWindow().isOnActiveSpace) {
+    ShowFullscreenDisclosure(url::Origin::Create(player_contents_->GetLastCommittedURL()),
                              {}, /*nested=*/true);
   }
 }
