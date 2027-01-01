@@ -131,6 +131,10 @@ internal sealed class CommandNeed {
 
     internal static readonly CommandNeed ShownPage = AtPlace(place => place.ShownPage is not null, _ => new NoPageShown());
 
+    /// Whole-page translation rewrites the document. Source must stay verbatim.
+    internal static readonly CommandNeed TranslatableDocument = AtPlace(
+        place => place.ShownPage?.Live.IsViewingSource != true, _ => new TranslationUnavailableForSource());
+
     internal static readonly CommandNeed BlockingLevel = AtPlace(place => place.App.Device.ContentBlockingLevel.BlocksContent,
         _ => new ContentBlockingOff());
 

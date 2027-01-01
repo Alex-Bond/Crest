@@ -84,10 +84,6 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The engines a page is open on.
     public IReadOnlySet<EngineKind> HostingEngines => open.Values.Select(page => page.Engine.Kind).ToHashSet();
 
-    /// Whether the engine new pages open on shows internal pages, such as an
-    /// engine's settings.
-    public bool OpensInternalPages => engines.Default?.Supports(EngineCapability.InternalPages) == true;
-
     #endregion
 
     #region Actions - Messages
@@ -202,9 +198,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal Engine? Chosen(SpaceState space, TabState? tab) => tab?.Url is { } url ? Chosen(space, url) : null;
 
     /// The registered engine chosen in `space` for the site `url` belongs to,
-    /// or null when none is. The person's choice comes first; a protected
-    /// video service otherwise opens in an engine that plays its media.
+    /// or null when none is. Source opens in its viewer. A site follows the
+    /// person's choice, then a protected video service uses an engine that
+    /// plays its media.
     internal Engine? Chosen(SpaceState space, string url) {
+        if (AddressResolution.IsViewSource(url)) return engines.SourceViewerEngine;
         if (new WebAddress(url).Origin is not { } origin) return null;
         if (device.ChosenEngine(space.Id, origin) is { } kind) return engines.Registered(kind);
         return ProtectedMediaService.Serving(origin) is not null ? engines.PlayingProtectedMedia(except: null) : null;

@@ -11,6 +11,11 @@ struct BrowserQuickWindowActivityLifecycleModifier: ViewModifier {
             .task(id: model.assignment) {
                 model.preparePage(isActive: scenePhase == .active)
             }
+            .onChange(of: model.page?.corePage.id, initial: true) { _, pageID in
+                guard let pageID else { return }
+                let registration = RegisterQuickWindowSurface(pageID: pageID, windowID: model.request.id)
+                _ = try? model.browser.core.send(registration)
+            }
             .onChange(of: scenePhase) { _, phase in
                 model.window.setActive(phase == .active)
                 guard phase != .active else { return }
