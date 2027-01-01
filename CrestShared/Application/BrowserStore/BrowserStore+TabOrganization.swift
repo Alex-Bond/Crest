@@ -123,8 +123,7 @@ extension BrowserStore {
         return sendCopying(
             DuplicateTab(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: assignment.spaceID, tabID: id,
-                placement: nil, shows: true),
-            in: assignment.spaceID)?.first?.copyTabID
+                placement: nil, shows: true))?.first?.copyTabID
     }
 }
 
