@@ -178,7 +178,7 @@ export class BrowserWindowModel implements CardHost {
     public readonly pieces: LayoutPieces;
 
     /** The layout editor over the window, which Customize Layout opens. */
-    public readonly layoutEditor = new LayoutEditorState();
+    public readonly layoutEditor: LayoutEditorState;
 
     /** The bars along the window\'s top and bottom, which may hide off their edges. */
     public readonly edges: WindowEdges;
@@ -195,26 +195,6 @@ export class BrowserWindowModel implements CardHost {
     /** The window and workspace the parent currently supplies. */
     public get session(): Session {
         return this.source.session;
-    }
-
-    /** Tabs whose pages their cards have asked to open. */
-    public get opening(): CardHost["opening"] {
-        return this.projection.opening;
-    }
-
-    /** Whether a newly entered Space is opening its Start Page. */
-    public get entering(): CardHost["entering"] {
-        return this.projection.enteringSpace;
-    }
-
-    /** Whether a tab is taking a Peek’s page. */
-    public get adopting(): CardHost["adopting"] {
-        return this.windowPeek.adopting;
-    }
-
-    /** The number of completed Space entries. */
-    public get entries(): number {
-        return this.contents.entryCount;
     }
 
     /** Shortcut labels available to the palette and cards. */
@@ -237,6 +217,13 @@ export class BrowserWindowModel implements CardHost {
             this.menus.showsMenu ||
             this.windowQuestions.current,
         );
+    }
+
+    /** Whether a page the window shows asks for a permission, or for what to share, at its own place. */
+    private get isAskedByPage(): boolean {
+        const pageIds = [this.windowPeek.commandPageId, this.projection.page?.id];
+        const prompts = WindowPrompts.of(this.session);
+        return !!this.shareSources.offer || pageIds.some((pageId) => pageId && prompts?.permissionOn(pageId));
     }
 
     /** Whether the workspace is private. */
@@ -272,6 +259,19 @@ export class BrowserWindowModel implements CardHost {
     public constructor(source: BrowserWindowSource) {
         this.source = source;
         this.browsing = $derived(new Browsing(this.session));
+        const model = this;
+        this.layoutEditor = new LayoutEditorState({
+            get isAsked() {
+                return model.windowQuestions.current !== null;
+            },
+            get isAskedByPage() {
+                return model.isAskedByPage;
+            },
+            clearWindow: () => {
+                model.palette.giveWay();
+                model.utilities.dismiss();
+            },
+        });
         const opened = untrack(() => source.session);
         const downloads = new Downloads(opened);
         const contents = new WindowContents(opened);
@@ -379,6 +379,7 @@ export class BrowserWindowModel implements CardHost {
             untrack(() => source.menuLayer),
             windowQuestions,
             this.shareSources,
+            this.layoutEditor,
         );
         const infoBars = new WindowInfoBars(opened);
         new ArchivedPageSharing(opened);
@@ -431,7 +432,6 @@ export class BrowserWindowModel implements CardHost {
         $effect(() => {
             if (this.layoutEditor.isPresented || this.spaceBoard.isPresented) untrack(() => layout.fullscreen.exit());
         });
-        const model = this;
         const linkHover = new WindowLinkHover({
             get shownSpaceId() {
                 return projection.space?.id ?? null;

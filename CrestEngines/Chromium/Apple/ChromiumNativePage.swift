@@ -78,7 +78,27 @@
             return EnginePage(
                 id: pageID, pages: engine.pages, historyFamily: .chromium,
                 historyVersion: { [weak self] in self?.engine?.version },
-                inspectorPanels: [.console, .elements])
+                inspectorPanels: [.console, .elements],
+                inspectorStandsApart: { [weak self] in self?.offersNoDockedInspector ?? false },
+                inspectorOccupies: { [weak self] in self?.inspectorOccupies($0) ?? false })
+        }
+
+        /// An inspector the engine offers no docked frontend for is in a window
+        /// of its own. The host is asked, which knows before the page hears.
+        private var offersNoDockedInspector: Bool {
+            guard !disposed, let host else { return false }
+            return host.devToolsView(page: pageID) == nil
+        }
+
+        /// Whether `window` is one the engine opened on its own while this
+        /// page's inspector is in such a window.
+        private func inspectorOccupies(_ window: AnyObject) -> Bool {
+            // The host names no inspector window, so any window of its own the
+            // engine built counts.
+            guard offersNoDockedInspector, let host, let window = window as? NSWindow, window.parent == nil,
+                window.sheetParent == nil
+            else { return false }
+            return Bundle(for: type(of: window)) == Bundle(for: type(of: host as AnyObject))
         }
 
         var nativeView: NSView { surface }
@@ -391,16 +411,12 @@
             }
 
             guard var decision = plan(nil) else { return }
-            if decision.prompt != nil {
+            if let prompt = decision.prompt {
                 let dismissal = BrowserPromptDismissal()
                 externalApplication = (dismissal, isCurrent)
                 defer { externalApplication = nil }
-                let response = await owner.dialogPresenter.presentExternalApplicationPermission(
-                    origin: origin, destinationURL: destination, spaceName: owner.spaceName,
-                    on: window, dismissal: dismissal)
-                guard !dismissal.isDismissed, response.opens,
-                    let confirmed = plan(response.remembers ? .alwaysAllow : .open)
-                else { return }
+                let choice = await owner.choose(prompt, dismissal: dismissal)
+                guard !dismissal.isDismissed, choice.grants, let confirmed = plan(choice) else { return }
                 decision = confirmed
             }
             guard decision.opens else { return }
@@ -459,12 +475,11 @@
         /// menu for this page, led by the engine's row that opens the link in
         /// a new tab, the first of its rows for a link.
         func addMenuItems(to menu: NSMenu, link: URL?, selection: String?) {
-            guard !disposed, let pageHost else { return }
+            guard !disposed, let pageHost, let answer = pageHost.contentMenu(link: link, selection: selection)
+            else { return }
             let newTab = link == nil ? nil : menu.items.first { !$0.isSeparatorItem }
-            BrowserPageContextMenu(
-                actions: pageHost.contextMenuActions(linkURL: link, selectionText: selection), host: pageHost,
-                view: surface
-            ).insert(into: menu, leading: newTab, opening: link)
+            BrowserPageContextMenu(answer: answer, page: pageHost, view: surface)
+                .insert(into: menu, leading: newTab, opening: link)
         }
 
         /// Starts Crest's own drag of the link to `url` out of the page; false
