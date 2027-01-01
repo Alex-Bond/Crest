@@ -182,10 +182,27 @@
    }
  
    extensions::SecurityDialogTracker::GetInstance()->AddSecurityDialog(
-@@ -1444,6 +1467,22 @@
+@@ -1413,6 +1436,15 @@
+                            state_ == State::IDP_PICKER);
+ }
+ 
++void FedCmAccountSelectionView::OnVisibilityChanged(
++    content::Visibility visibility) {
++  // Switching to WebKit or the Start Page hides the WebContents without
++  // activating another Chromium tab. A provider popup only occludes it.
++  if (UsesCrestDialogHost() && tab_ && dialog_widget_) {
++    UpdateDialogVisibilityAndPosition();
++  }
++}
++
+ void FedCmAccountSelectionView::PrimaryMainFrameWasResized(bool width_changed) {
+   UpdateDialogVisibilityAndPosition();
+ }
+@@ -1443,6 +1475,22 @@
+   // match production.
    if (input_protector_) {
      input_protector_->VisibilityChanged(visible);
-   }
++  }
 +  // Attach again when the tab returns to the foreground. Attaching a
 +  // window may reenter the browser and destroy the dialog.
 +  if (visible && UsesCrestDialogHost() && tab_) {
@@ -201,11 +218,10 @@
 +    if (tab_ && dialog_widget_.get() == widget && widget->IsVisible()) {
 +      widget->SetBounds(GetDialogBounds());
 +    }
-+  }
+   }
  }
  
- void FedCmAccountSelectionView::ShowMultiAccountPicker(
-@@ -1618,6 +1657,17 @@
+@@ -1618,6 +1666,17 @@
  }
  
  gfx::Rect FedCmAccountSelectionView::GetDialogBounds() {
@@ -223,6 +239,27 @@
    if (auto* bubble = widget_delegate_.get()->AsBubbleDialogDelegate()) {
      return bubble->GetBubbleBounds();
    }
+@@ -1625,7 +1684,9 @@
+ }
+ 
+ void FedCmAccountSelectionView::ShouldShowDialog(bool& should_show) {
+-  if (!can_show_ui_) {
++  if (!can_show_ui_ ||
++      (UsesCrestDialogHost() &&
++       web_contents()->GetVisibility() == content::Visibility::HIDDEN)) {
+     should_show = false;
+     return;
+   }
+--- a/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h
++++ b/chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h
+@@ -169,6 +169,7 @@
+ 
+   // content::WebContentsObserver
+   void PrimaryPageChanged(content::Page& page) override;
++  void OnVisibilityChanged(content::Visibility visibility) override;
+ 
+   void SetInputEventActivationProtectorForTesting(
+       std::unique_ptr<views::InputEventActivationProtector>);
 --- a/chrome/browser/webid/federated_identity_api_permission_context_unittest.cc
 +++ b/chrome/browser/webid/federated_identity_api_permission_context_unittest.cc
 @@ -5,6 +5,9 @@

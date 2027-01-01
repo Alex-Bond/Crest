@@ -673,7 +673,7 @@
   },
   "chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.cc": {
     "before": "dc883238d3720aeb9811450a9edbb7a88a4038fed6b69fe6d3397bcfa571fedf",
-    "after": "c0cacd7cd0b110ca74433c0f580dfb751f988340ce7acfec1746d0931936513b"
+    "after": "ea35df3872dab29cb215c892c9ab4f3cb04b51e232facc18f22b66e867481c73"
   },
   "chrome/browser/webid/federated_identity_api_permission_context_unittest.cc": {
     "before": "eceabebdded5ee1d7113087cbe0f41732073d8b741f43ba110080a912e540b16",
@@ -686,5 +686,9 @@
   "components/constrained_window/constrained_window_views.cc": {
     "before": "49149ba4374f35e97bb73423b4b1cc92cbee54d4cda5bca36ac7be2e8a173766",
     "after": "d31ee111d900af3e2cb918cc0aca49ad9e45356fb292b09e71a86e949368aba3"
+  },
+  "chrome/browser/ui/views/webid/fedcm_account_selection_view_desktop.h": {
+    "before": "641837a4fd9126cb462ba69f7428586077d36e74c6794a05600d0142692afd15",
+    "after": "f1e913b342a810de226f7d6934a0276a1bc7bfd84546656a21964740a16bd8f3"
   }
 }
