@@ -155,7 +155,14 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
-        return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
+        // Uri expands even a single number into dotted IPv4. Check where
+        // the first dot was typed before using the parsed host.
+        int dot = value.IndexOf('.');
+        if (dot < 0) return null;
+        // Keep dotted addresses with credentials out of the default search.
+        if (typed.UserInfo.Length == 0 && (value.AsSpan(0, dot).ContainsAny('/', '?', '#')
+            || WebAddress.CanonicalDomain(typed.Host) is null)) return null;
+        return new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value));
     }
 
     /// Whether `address`, read from `typed` without a scheme, names a host
