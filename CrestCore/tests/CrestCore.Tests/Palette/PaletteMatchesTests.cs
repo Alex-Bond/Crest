@@ -12,6 +12,120 @@ using static CrestCore.Tests.SessionFixtures;
 namespace CrestCore.Tests;
 
 public sealed class PaletteMatchesTests {
+    #region Actions - Private addresses
+
+    [Theory]
+    [InlineData("user:secret@printer", "https://user:secret@printer")]
+    [InlineData("user:secret@example.org", "https://user:secret@example.org")]
+    [InlineData("https://user:secret@printer", "https://user:secret@printer")]
+    [InlineData("user:secret@", null)]
+    [InlineData("user:pa/ss@host", null)]
+    [InlineData("user:pa?ss@host", null)]
+    [InlineData("user:pa#ss@host", null)]
+    [InlineData("https://user:secret@printer:bad", null)]
+    public void PasswordsNeverBecomeSearchesOrSuggestions(string input, string? expected) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var question = Asking(device, window, input);
+        var frame = device.Query(question);
+        Assert.Null(frame.SuggestionAddress);
+        if (expected is null) {
+            Assert.Empty(Ranked(frame));
+        } else {
+            var pick = Assert.Single(Ranked(frame));
+            Assert.Null(Assert.IsType<PaletteCommitMove>(pick.Primary.Move).Commit.Remember);
+            var row = pick.Row;
+            Assert.Equal(PaletteRowKind.OpenAddress, row.Kind);
+            Assert.Equal(expected, row.Address);
+            Assert.Null(row.HttpFallback);
+        }
+    }
+
+    [Fact]
+    public void OnlyEligibleEditsReachTheDefaultOrSelectedSuggestionProvider() {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var question = Asking(device, window, "ordinary query");
+        var provider = Assert.IsType<PaletteProviderMove>(device.Query(question with { Text = "g" }).Tab.WithoutCompletion);
+        foreach (var input in new[] { question, question with { Narrowing = new PaletteProviderFilter(provider.Provider.Name) } }) {
+            foreach (string text in new[] {
+                "24/7", "AC/DC", "what is example.com?", "node.js?", "john:", "john: list", "john@example", "192.168.", "10.0", "10:",
+                "printer.local", "example.com", "https://", "site:google", "why does user:", "what is https://example.com/private"
+            }) {
+                Assert.True(device.Query(input with { Text = text }).SuggestionAddress is not null, text);
+            }
+            foreach (string text in new[] {
+                "john:p", "first_last:sec", "https://user:sec", "user:secret@printer", "john@example.com",
+                "john:1", "ssh john:123456", "10:30", "16:9", "meeting 10:30 @office", "how to configure localhost:8080",
+                "192.168.1.1", "[::1]", "localhost:8080", "https://example.com", "example.com/private",
+                "file:///Users/alex/My Documents", "check (https://user:pass@host)",
+                "debug https://example.com?token=secret", "open example.com/path#token", "why does user:p", "why does user:pass@host fail"
+            }) {
+                Assert.True(device.Query(input with { Text = text }).SuggestionAddress is null, text);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("from:boss@company.com")]
+    [InlineData("cc:team@example.com")]
+    [InlineData("custom:value@example.com")]
+    [InlineData("user:secret@printer")]
+    public void SelectingAProviderAllowsExplicitSearchWithoutSendingSensitiveSuggestions(string text) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), "g");
+        var provider = Assert.IsType<PaletteProviderMove>(device.Query(question).Tab.WithoutCompletion).Provider;
+        var frame = device.Query(question with { Text = text, Narrowing = new PaletteProviderFilter(provider.Name) });
+        Assert.Null(frame.SuggestionAddress);
+        var pick = Assert.Single(Ranked(frame));
+        Assert.Equal(PaletteRowKind.Search, pick.Row.Kind);
+        var move = Assert.IsType<PaletteCommitMove>(pick.Primary.Move);
+        device.Send(move.Commit);
+        Assert.Equal(provider.Search(text), device.Authority.Current.ViewedSpace(space)!.Tabs.Single().Url);
+    }
+
+    [Fact]
+    public void PickingALocalMatchDoesNotLearnAnEmbeddedPassword() {
+        const string text = "check (https://user:pass@host)";
+        var shown = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            OpenTab(target, text, "https://example.org/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        CommitPalettePick Pick(string input) {
+            var frame = device.Query(Asking(device, window, input));
+            var choice = Assert.Single(Ranked(frame), pick => pick.Row.TabId == target);
+            return Assert.IsType<PaletteCommitMove>(choice.Primary.Move).Commit;
+        }
+        Assert.NotNull(Pick("check").Remember);
+        Assert.Null(Pick(text).Remember);
+    }
+
+    [Theory]
+    [InlineData("note:call bob@noon")]
+    [InlineData("TODO:email alex@example.com")]
+    [InlineData("why does user:pass@host fail")]
+    [InlineData("check (https://user:pass@host)")]
+    public void SentencesWithAColonAndAtSignCanStillBeSearched(string text) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var question = Asking(device, device.Open(space), text);
+        var frame = device.Query(question);
+        Assert.Equal(PaletteRowKind.Search, Ranked(frame)[0].Row.Kind);
+        Assert.Null(frame.SuggestionAddress);
+    }
+
+    #endregion
+
     #region Actions - Typed palette
 
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix

@@ -9,6 +9,8 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     /// Occurrences of each subject across the ordered answer.
     private readonly Dictionary<string, int> occurrences = new(StringComparer.Ordinal);
 
+    private readonly bool containsPassword = AddressResolution.ContainsPassword(text);
+
     /// The ordinal among all displayed rows.
     private int ordinal;
 
@@ -41,7 +43,7 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
 
     /// Builds a memory intent using the same destination the ranker scored.
     private RememberPalettePick? Memory(PaletteRow row, PaletteDestination? destination) {
-        if (destination is null || context.Space is null || context.IsPrivate) return null;
+        if (destination is null || context.Space is null || context.IsPrivate || containsPassword) return null;
         string? address = destination.Kind == PaletteDestinationKind.Address
             ? row.Address ?? (context.Space.Tabs.FirstOrDefault(tab => tab.Id == row.TabId) is { } tab
                 ? tab.SavedAddress ?? tab.Url : null)

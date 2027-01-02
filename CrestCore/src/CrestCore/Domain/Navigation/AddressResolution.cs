@@ -112,14 +112,20 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             return new(source, null);
         }
         if (value == AboutBlank || IsInternalPage(value)) {
-            if (!capabilities.CanOpenInternalPages) return new(provider.Search(value), value);
+            if (!capabilities.CanOpenInternalPages) return Search(value, provider);
             ValidateUrl(value, allowsInternalPages: true);
             return new(value, null);
         }
         if (Uri.TryCreate(value, UriKind.Absolute, out var explicitUrl) && WebScheme.Named(explicitUrl.Scheme) is not null
             && explicitUrl.Host.Length > 0) return new(value, null);
         if (LocalFile(value) is { } localFile) return new(localFile, null);
-        return SchemelessAddress(value) ?? new(provider.Search(value), value);
+        return SchemelessAddress(value) ?? Search(value, provider);
+    }
+
+    private static AddressResolution Search(string value, SearchProvider provider) {
+        // Even an incomplete or malformed host can follow a complete password.
+        if (HasPassword(value)) throw new Rejected(new UnsupportedAddress(value));
+        return new(provider.Search(value), value);
     }
 
     /// What `input`, typed without a scheme, loads when it names a host, as
@@ -141,19 +147,122 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
 
     /// The colon in a leading scheme never names a local host's port.
     /// A URL embedded in a path or query still belongs to that address.
-    internal static bool HasLeadingScheme(string value) {
+    internal static bool HasLeadingScheme(string value) => AuthorityStart(value) > 0;
+
+    private static int AuthorityStart(string value) {
         int separator = value.IndexOf("://", StringComparison.Ordinal);
-        return separator > 0 && Uri.CheckSchemeName(value[..separator]);
+        return separator > 0 && Uri.CheckSchemeName(value[..separator]) ? separator + 3 : 0;
     }
 
+    internal static bool HasPassword(string value) {
+        if (!value.Contains('@')) return false;
+        var rest = value.AsSpan(AuthorityStart(value));
+        int end = rest.IndexOfAny('/', '?', '#');
+        var authority = end < 0 ? rest : rest[..end];
+        int colon = authority.IndexOf(':');
+        if (colon < 0 || authority.ContainsAny(" \t\r\n")) return false;
+        if (colon < authority.LastIndexOf('@')) return true;
+
+        // A raw /, ? or # can split a mistyped password. Keep it out of
+        // search unless the prefix is a valid host and port, as in localhost:3000/@user.
+        return end >= 0 && rest[end..].Contains('@') && !value.Any(char.IsWhiteSpace)
+            && !Uri.TryCreate(WebScheme.Http.Address(authority.ToString()), UriKind.Absolute, out _);
+    }
+
+    internal static bool CanSearchExternalAddress(string value) {
+        // In mailto:user@host the colon belongs to the scheme.
+        const string mail = "mailto:";
+        return value.StartsWith(mail, StringComparison.OrdinalIgnoreCase) && !HasLeadingScheme(value)
+            ? !HasPassword(value[mail.Length..]) : !HasPassword(value);
+    }
+
+    /// A sentence can be searched deliberately, but a credential inside it
+    /// must not become the text of a learned palette choice.
+    internal static bool ContainsPassword(string text) {
+        if (!text.Contains('@') || !text.Contains(':')) return false;
+        foreach (string word in text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
+            if (HasPassword(EmbeddedAddress(word))) return true;
+        }
+        return false;
+    }
+
+    private static string EmbeddedAddress(string word) {
+        // A link may be quoted, parenthesized or embedded in Markdown.
+        int scheme = word.IndexOf("://", StringComparison.Ordinal);
+        return scheme < 0 ? word : word[(scheme + 3)..];
+    }
+
+    #endregion
+
+    #region Actions - Search suggestions
+
+    /// A remote suggestion discloses the edit before the person chooses
+    /// whether to search. A port can look like a password as it is typed.
+    internal static bool AllowsSuggestions(string text) {
+        string value = text.Trim();
+        if (value.Length == 0 || value.StartsWith('/') || value.StartsWith('\\')
+            || value.StartsWith("~/", StringComparison.Ordinal) || value.Contains(":\\", StringComparison.Ordinal)
+            || value.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || IsViewSource(value)) return false;
+
+        if (value.Any(char.IsWhiteSpace)) {
+            foreach (string word in value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) {
+                string link = EmbeddedAddress(word);
+                if (HasPrivateParameters(word) || HasPassword(link)) return false;
+                if (IsSearchOperator(word)) continue;
+                var host = link.AsSpan();
+                int path = host.IndexOf('/');
+                if (path >= 0) host = host[..path];
+                int separator = host.IndexOf(':');
+                if (separator >= 0 && separator + 1 < host.Length) return false;
+            }
+            return true;
+        }
+
+        if (value.Equals(WebScheme.Https.Prefix, StringComparison.OrdinalIgnoreCase)
+            || value.Equals(WebScheme.Http.Prefix, StringComparison.OrdinalIgnoreCase)) return true;
+        if (HasPassword(value) || HasPrivateParameters(value)) return false;
+        if (IsSearchOperator(value)) return true;
+
+        // Stop at the first possible password character, before an @ arrives.
+        int colon = value.IndexOf(':');
+        if (colon >= 0) return colon == value.Length - 1;
+
+        int slash = value.IndexOf('/');
+        var prefix = slash < 0 ? value.AsSpan() : value.AsSpan(0, slash);
+        if (prefix.Equals("localhost", StringComparison.OrdinalIgnoreCase) || (slash >= 0 && prefix.Contains('.'))) return false;
+        int at = value.LastIndexOf('@');
+        if (at > 0 && (at == value.Length - 1 || value.AsSpan(at + 1).Contains('.'))) return false;
+        // Uri expands short numbers like 10.0 into IPv4 addresses.
+        return value.Count(c => c == '.') != 3 || Uri.CheckHostName(value) != UriHostNameType.IPv4;
+    }
+
+    private static bool IsSearchOperator(string word) =>
+        word.StartsWith("site:", StringComparison.OrdinalIgnoreCase)
+        || word.StartsWith("filetype:", StringComparison.OrdinalIgnoreCase)
+        || word.StartsWith("intitle:", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasPrivateParameters(string word) {
+        int separator = word.IndexOfAny(['?', '#']);
+        if (separator <= 0 || separator == word.Length - 1) return false;
+        var prefix = word.AsSpan(0, separator);
+        return prefix.ContainsAny('.', '/', ':') || word.AsSpan(separator).Contains('=')
+            || prefix.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+    }
+
+    #endregion
+
+    #region Actions - Address parsing
+
     /// What `value`, typed without a scheme, loads when it names a host: one
-    /// that only this network answers over http, and any other dotted host
+    /// with a password over https only, a local host over http, and any other dotted host
     /// over https, falling back to http when https can't reach it. Null when
     /// it names no host.
     private static AddressResolution? SchemelessAddress(string value) {
         if (value.Any(char.IsWhiteSpace) || HasLeadingScheme(value)
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
+        // Never downgrade a password to plaintext, even on a local network.
+        if (typed.UserInfo.Contains(':')) return new(WebScheme.Https.Address(value), null);
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
         return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
     }
