@@ -211,7 +211,8 @@ struct BrowserLayoutCommandRenderer: BrowserLayoutComponentRenderer, BrowserLayo
             isEnabled: port.hasActivePage(),
             reloadControlSize: plate,
             pressReach: slot.pressReach(),
-            symbolPointSize: metrics.reloadSymbolPointSize
+            symbolPointSize: metrics.reloadSymbolPointSize,
+            menuPage: { model.pages.commandPage }
         )
     }
 

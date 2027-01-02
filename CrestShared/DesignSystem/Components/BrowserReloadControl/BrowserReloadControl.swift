@@ -33,6 +33,8 @@ struct BrowserReloadControl: View {
     var symbolPointSize = BrowserChromeSymbolLabel.defaultPointSize
 
     #if os(macOS)
+        /// Reads the window's command target again when a menu choice arrives.
+        var menuPage: () -> BrowserPage? = { nil }
         @Environment(\.isEnabled) private var controlEnabled
         @Environment(\.browserShortcuts) private var shortcuts
         @Environment(\.commandKeysActHere) private var keysActHere
@@ -60,18 +62,14 @@ struct BrowserReloadControl: View {
                             isEnabled: controlEnabled && isEnabled, pressReach: pressReach,
                             canOpenOnHold: { !isLoading }
                         ) {
-                            NSHostingMenu(
-                                rootView:
-                                    reloadOptions
-                                    .environment(\.browserShortcuts, shortcuts)
-                                    .environment(\.commandKeysActHere, keysActHere))
+                            makeReloadMenu()
                         })
             #else
                 HStack(spacing: 0) {
                     reloadButton
                     if isDeveloperMode {
                         Menu {
-                            reloadOptions
+                            reloadOptions(choose: reload)
                         } label: {
                             Image(systemName: "chevron.down")
                                 .font(.system(size: min(8, menuControlSize.width), weight: .bold))
@@ -131,17 +129,34 @@ struct BrowserReloadControl: View {
             titled: isLoading ? String(localized: "Stop") : String(localized: "Reload"))
     }
 
-    private var reloadOptions: some View {
+    #if os(macOS)
+        /// A tab switch, a Peek or a redirect must not move a choice to another site.
+        private func makeReloadMenu() -> NSMenu {
+            let page = menuPage()
+            let url = page?.live.url
+            let options = reloadOptions { command in
+                guard let page, menuPage() === page, page.live.url == url else { return }
+                reload(command)
+            }
+            return NSHostingMenu(
+                rootView:
+                    options
+                    .environment(\.browserShortcuts, shortcuts)
+                    .environment(\.commandKeysActHere, keysActHere))
+        }
+    #endif
+
+    private func reloadOptions(choose: @escaping (BrowserCommand) -> Void) -> some View {
         Group {
             Button("Reload", systemImage: "arrow.clockwise") {
-                reload(.reloadPage)
+                choose(.reloadPage)
             }
             .menuKeys(of: .reloadPage)
             Button(
                 "Reload (Ignore Cache)",
                 systemImage: "arrow.trianglehead.2.clockwise.rotate.90"
             ) {
-                reload(.reloadFromOrigin)
+                choose(.reloadFromOrigin)
             }
             .menuKeys(of: .reloadFromOrigin)
             Divider()
@@ -149,7 +164,7 @@ struct BrowserReloadControl: View {
                 "Clear Site Data and Reload",
                 systemImage: SiteControlAction.clearCookiesAndReload.symbol
             ) {
-                reload(.clearSiteCookies)
+                choose(.clearSiteCookies)
             }
             .disabled(!canPerform(.clearSiteCookies))
         }

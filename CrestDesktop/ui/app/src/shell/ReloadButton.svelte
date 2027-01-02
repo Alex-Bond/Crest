@@ -24,7 +24,6 @@
 
 <NavigationMenuButton {model} control={reload}>
     <ChromeButton
-        hasPopup="menu"
         label={model.reloadLabel}
         command={model.reloadCommand}
         {keysActHere}

@@ -156,7 +156,7 @@ export class NavigationButtonsModel {
         this.source.menus.openBelow(anchor, control.question(this.source, page), 4, this.scope(control, anchor, page));
     }
 
-    /** A reload choice must never clear a different site or a newly focused Peek. */
+    /** A menu choice stays with the button and page that opened it. */
     private scope(control: NavigationMenuControl, anchor: HTMLElement, page: PageState): MenuChoiceScope {
         const source = this.source;
         return {
