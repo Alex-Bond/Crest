@@ -273,11 +273,11 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
         // A password travels unencrypted only on this device or its own network.
-        bool password = CarriesPassword(typed);
-        if (password && !new LocalDevelopmentAddress(typed.Scheme, typed.Host).IsLocal) return new(WebScheme.Https.Address(value), null);
+        // A bare name such as printer never opened without one, so it starts on https.
+        if (CarriesPassword(typed) && !(new LocalDevelopmentAddress(typed.Scheme, typed.Host).IsLocal
+            && (IsLocal(typed, value) || value.Contains('.')))) return new(WebScheme.Https.Address(value), null);
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
-        if (value.Contains('.')) return new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value));
-        return password ? new(WebScheme.Https.Address(value), null) : null;
+        return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
     }
 
     /// Whether `address`, read from `typed` without a scheme, names a host
