@@ -158,7 +158,7 @@ final class BrowserMacApplication {
         core.syncJournalChangeHandler = { [weak cloudSync] in
             Task { await cloudSync?.localChangesDidStage() }
         }
-        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
+        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator(browser: privateBrowser)
         let spaceAccess = BrowserSpaceAccessController()
         spaceAccess.announce = { message in
             BrowserNoticeCenter.shared.post(BrowserNotice(message: message, systemImage: "lock.fill"))
@@ -180,9 +180,7 @@ final class BrowserMacApplication {
         } else {
             sidebarDefaults = usesIsolatedLaunch ? nil : .standard
         }
-        // An isolated launch keeps its engine session state behind the same
-        // boundary as Crest's browser-session and sync owners.
-        let tabStateArchive = BrowserTabStateArchive.forLaunch(launchEnvironment)
+        SavedTabStates(for: launchEnvironment)?.handOver(to: browser)
         // The engines publish to macOS Now Playing and handle its commands.
         // Crest observes their sessions for its own media controls.
         let mediaSessions = BrowserMediaSessionStore(core: core)
@@ -229,7 +227,6 @@ final class BrowserMacApplication {
                     replacing: request.replacing
                 )
             },
-            tabStateArchive: tabStateArchive,
             openModifiedLink: { url, spaceID, selecting in
                 browser.openModifiedLink(url, in: spaceID, selecting: selecting)
             },
@@ -248,8 +245,6 @@ final class BrowserMacApplication {
             },
             transientBrowsing: privateTransientBrowsing
         )
-        browser.tabCopying = pages
-        privateBrowser.tabCopying = privatePages
         let windowLayouts = BrowserWindowLayouts(defaults: sidebarDefaults)
         // The device store keeps whether setup was completed here, carried
         // once from what an older release kept in its defaults.

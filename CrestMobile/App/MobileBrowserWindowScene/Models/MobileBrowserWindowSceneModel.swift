@@ -76,7 +76,6 @@ final class MobileBrowserWindowSceneModel {
         pageStoreRegistry: MobileBrowserPageStoreRegistry,
         spaceAccess: BrowserSpaceAccessController,
         cloudSyncLifecycle: MobileCloudSyncLifecycle,
-        tabStateArchive: (any BrowserTabStateArchiving)?,
         tabPictureArchive: MobileTabPictureArchive? = nil,
         windowLayouts: BrowserWindowLayouts,
         startupBehavior: StartupBehavior,
@@ -96,15 +95,14 @@ final class MobileBrowserWindowSceneModel {
             initiallyShowsCompactPage: !sidebarIsPresented || browser.shownTab != nil,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
-        let transientBrowsing = BrowserTransientBrowsingCoordinator()
+        let transientBrowsing = BrowserTransientBrowsingCoordinator(browser: browser)
         let windowAnchor = MobileWindowAnchor()
         let pages = MobileBrowserPageStore(
             window: browser, usesEphemeralWebsiteDataStores: usesEphemeralWebsiteDataStores,
             permissionCenter: permissionCenter,
-            mediaSessionStore: mediaSessionStore, downloads: downloads, tabStateArchive: tabStateArchive,
+            mediaSessionStore: mediaSessionStore, downloads: downloads,
             tabPictureArchive: tabPictureArchive, transientBrowsing: transientBrowsing,
             windowAnchor: windowAnchor)
-        browser.tabCopying = pages
         self.browser = browser
         self.navigation = navigation
         self.pages = pages
@@ -262,7 +260,7 @@ final class MobileBrowserWindowSceneModel {
             regularSidebarIsPresented: sidebarIsPresented,
             allowsCompactFloatingSidebar: BrowserDeviceAppearanceStore.shared.allowsFloatingSidebar
         )
-        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator()
+        let privateTransientBrowsing = BrowserTransientBrowsingCoordinator(browser: privateBrowser)
         let privatePages = MobileBrowserPageStore(
             browser: privateBrowser,
             workspaceKind: .private,
@@ -275,7 +273,6 @@ final class MobileBrowserWindowSceneModel {
             windowAnchor: windowAnchor
         )
 
-        privateBrowser.tabCopying = privatePages
         return PrivateBrowsingRuntime(
             browser: privateBrowser, pages: privatePages, navigation: privateNavigation,
             transientBrowsing: privateTransientBrowsing)
@@ -306,15 +303,14 @@ final class MobileBrowserWindowSceneModel {
     private func flushPendingPersistence(sendingPendingChanges: Bool = false) {
         // Reading resident WebKit session state must happen while pages remain
         // resident, before the asynchronous persistence flush begins.
-        pages.archiveResidentTabStates()
+        pages.keepResidentTabStates()
         // iOS may suspend the app once the scene leaves the foreground and end
         // it while suspended, so the flush, and the send after it, keep it
         // running until they are done.
         let backgroundTask = MobileBackgroundTask(named: "Save pending edits")
-        Task { [browser, pages, cloudSyncLifecycle, tabPictureArchive] in
+        Task { [browser, cloudSyncLifecycle, tabPictureArchive] in
             await BrowserPersistenceFlush().run {
                 await browser.flushPendingSyncPersistenceUntilSettled()
-                await pages.flushPendingTabStateWrites()
                 await tabPictureArchive?.settle()
             }
             if sendingPendingChanges { await cloudSyncLifecycle.sendPendingChanges() }

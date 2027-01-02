@@ -62,11 +62,30 @@ final class ChromiumExtensionStore {
         }
     }
 
+    /// Where a kept answer about popups holds: until the extensions change, or
+    /// another page or document is in front.
+    private struct PopupPlace: Equatable {
+        let profileID: UUID
+        let pageID: UUID?
+        let documentURL: URL?
+        let revision: Int
+        let profileRevision: Int
+    }
+
+    private struct PopupReading {
+        let place: PopupPlace
+        let opensPopup: Bool
+    }
+
     // MARK: - Variables
 
     /// Advances for a change that reaches every Space's rows.
     var revision = 0
     @ObservationIgnored private var profileRevisions: [UUID: ProfileExtensionRevision] = [:]
+    /// Whether an extension's popup can open where the commands last acted, so
+    /// asking about a command doesn't ask the engine for every action and its
+    /// icon again.
+    @ObservationIgnored private var popupReading: PopupReading?
     /// Spaces whose extensions changed while a refresh was too recent,
     /// refreshed together when the interval ends.
     @ObservationIgnored private var pendingRefreshes: Set<UUID> = []
@@ -74,6 +93,8 @@ final class ChromiumExtensionStore {
     private(set) var installation: ChromiumExtensionInstallation?
     /// Each profile's extension icons, as the engine last answered them.
     @ObservationIgnored private var icons: [UUID: [String: NSImage]] = [:]
+    /// Each profile's pinned actions, as the engine last answered them.
+    @ObservationIgnored private var pins: [UUID: [ExtensionAction]] = [:]
     /// The extensions an import brought that still wait to install.
     @ObservationIgnored private var pendingImports: [ImportExtensionInstall] = []
     @ObservationIgnored private var importsTask: Task<Void, Never>?
@@ -145,6 +166,7 @@ final class ChromiumExtensionStore {
     func refresh() {
         revision &+= 1
         icons = [:]
+        pins = [:]
     }
     /// The engine changed something `profileID`'s Space shows. Refreshes only
     /// that Space, at once when it was last refreshed longer ago than
@@ -171,8 +193,12 @@ final class ChromiumExtensionStore {
         if icons.keys.contains(where: { !profiles.contains($0) }) {
             icons = icons.filter { profiles.contains($0.key) }
         }
+        if pins.keys.contains(where: { !profiles.contains($0) }) {
+            pins = pins.filter { profiles.contains($0.key) }
+        }
         for profileID in due {
             icons[profileID] = nil
+            pins[profileID] = nil
             profileRevision(profileID).value &+= 1
         }
         refreshWindow = Task { [weak self] in
@@ -238,22 +264,35 @@ final class ChromiumExtensionStore {
     func pinnedActions(
         for space: BrowserSpaceIdentity, page: ChromiumNativePage?
     ) -> [BrowserExtensionActionPresentation] {
-        observeChanges(of: space.profileID)
-        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
-            return []
-        }
+        let listed = pinned(in: space)
+        guard !listed.isEmpty else { return [] }
         let live = Dictionary(
             page?.extensions.map { ($0.id, $0) } ?? [],
             uniquingKeysWith: { first, _ in first })
-        return pages.request(PinnedExtensions(profileID: space.profileID)).actions
-            .map { action -> BrowserExtensionActionPresentation in
-                if let tab = live[action.id] {
-                    return BrowserExtensionActionPresentation(
-                        id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
-                        isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
-                }
-                return BrowserExtensionActionPresentation(action)
+        return listed.map { action -> BrowserExtensionActionPresentation in
+            if let tab = live[action.id] {
+                return BrowserExtensionActionPresentation(
+                    id: tab.id, displayName: tab.displayName, badgeText: tab.badgeText, icon: tab.icon,
+                    isEnabled: tab.isEnabled, isPinned: true, isLoading: tab.isLoading, hasPopup: tab.hasPopup)
             }
+            return BrowserExtensionActionPresentation(action)
+        }
+    }
+    /// How many actions `space` has pinned, the same on every page.
+    func pinCount(in space: BrowserSpaceIdentity) -> Int { pinned(in: space).count }
+    /// The actions `space`'s profile has pinned, with their icons, which the
+    /// engine is asked for once until the extensions change.
+    private func pinned(in space: BrowserSpaceIdentity) -> [ExtensionAction] {
+        observeChanges(of: space.profileID)
+        if let kept = pins[space.profileID] { return kept }
+        guard ChromiumComposition.engineHost != nil, let pages = ChromiumComposition.chromiumEngine?.pages else {
+            return []
+        }
+        let actions = pages.request(PinnedExtensions(profileID: space.profileID)).actions
+        // A profile the engine hasn't loaded yet lists nothing, and says so
+        // nowhere once it does.
+        if !actions.isEmpty { pins[space.profileID] = actions }
+        return actions
     }
     /// Moves the pinned action `extensionID` to just before the pinned action
     /// `beforeID`, or to the end with none, in every Space of `space`'s
@@ -297,10 +336,26 @@ final class ChromiumExtensionStore {
     /// the page offers, each only while running it opens its popup. A pin a
     /// policy keeps is not in the strip, so it comes with the others.
     func popupCycle(for space: BrowserSpaceIdentity, page: ChromiumNativePage?) -> BrowserExtensionPopupCycle {
-        let opensPopup: (BrowserExtensionActionPresentation) -> Bool = { $0.isEnabled && $0.hasPopup && !$0.isLoading }
-        return BrowserExtensionPopupCycle(
-            pinned: pinnedActions(for: space, page: page).filter(opensPopup).map(\.id),
-            others: page.map { actions(for: $0).filter(opensPopup).map(\.id) } ?? [])
+        BrowserExtensionPopupCycle(
+            pinned: pinnedActions(for: space, page: page).filter(\.opensPopup).map(\.id),
+            others: page.map { actions(for: $0).filter(\.opensPopup).map(\.id) } ?? [])
+    }
+
+    /// Whether `popupCycle` has an extension to open. Every question about a
+    /// command asks it, so the engine is asked once until the extensions, the
+    /// page or its document change.
+    func opensPopup(in space: BrowserSpaceIdentity, page: ChromiumNativePage?, documentURL: URL?) -> Bool {
+        observeChanges(of: space.profileID)
+        let place = PopupPlace(
+            profileID: space.profileID, pageID: page?.pageID, documentURL: documentURL, revision: revision,
+            profileRevision: profileRevision(space.profileID).value)
+        if let popupReading, popupReading.place == place { return popupReading.opensPopup }
+        let offered = page.map { actions(for: $0) } ?? []
+        let opensPopup = offered.contains(where: \.opensPopup) || !popupCycle(for: space, page: page).isEmpty
+        // A page the engine hasn't created yet lists nothing, and says so
+        // nowhere once it does.
+        if page == nil || !offered.isEmpty { popupReading = PopupReading(place: place, opensPopup: opensPopup) }
+        return opensPopup
     }
 
     /// Opens the popup of the action after the one whose popup shows in

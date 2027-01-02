@@ -57,8 +57,17 @@ extension BrowserMacShell {
             return true
         }
         // Inspector, extension popup and system dialog responders are not a
-        // browser workspace. Their editing and close shortcuts stay local.
-        guard let actions = windows.pageActions(showing: NSApp.keyWindow) else { return false }
+        // browser workspace. Their editing and close shortcuts stay local. The
+        // inspector's keys pressed in its own window close it, as they do
+        // where it is docked, unless they are keys its fields edit with. Keys
+        // still held from bringing it forward leave it open.
+        guard let actions = windows.pageActions(showing: NSApp.keyWindow) else {
+            guard let command = application.shortcuts.command(for: event, isEnabled: { $0 == .showWebInspector }),
+                !application.shortcuts.yieldsToTextEditing(command), windows.isInspectorWindowKey
+            else { return false }
+            if !event.isARepeat { perform(.closeTabOrWindow, fromKeys: true) }
+            return true
+        }
         if let command = application.shortcuts.command(for: event, isEnabled: answersKeys(of:)) {
             if stage.viewSeesFirst, application.shortcuts.yieldsToTextEditing(command) { return false }
             if stage.pageSeesFirst, !runsBeforePage(command, pressed: event, shortcut: shortcut) { return false }

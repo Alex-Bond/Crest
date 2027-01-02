@@ -16,20 +16,6 @@ extension BrowserStore {
         _ = try family.commit(TidyTabs(workspaceID: family.workspaceID, spaceID: spaceID, topics: topics), from: self)
     }
 
-    /// Keeps a Quick Window's or Peek's page as a new tab of `spaceID` at the
-    /// address the page shows, which this window then shows when `shows`, and
-    /// answers the core's promotion: the tab's identity and whether the tab
-    /// may take the live page. Nil when a rule refused it, such as a locked
-    /// Space or a page already kept.
-    func promoteTransientPage(_ page: CorePage, into spaceID: UUID, shows: Bool) -> TransientPagePromoted? {
-        let promotion = PromoteTransientPage(
-            workspaceID: family.workspaceID, windowID: windowID, pageID: page.id, spaceID: spaceID,
-            placement: .current, shows: shows)
-        return family.perform(promotion, from: self)?.changes.compactMap(\.transientPagePromoted).first {
-            $0.pageID == page.id
-        }
-    }
-
     /// Opens a tab showing `content` in `placement`'s section and answers its
     /// identity, or nil when the core refused it. `opening` says why it opens,
     /// by which the core places it: after `origin` and outside its split, or
@@ -64,13 +50,10 @@ extension BrowserStore {
     /// it, such as `ClearedTabsGone` once nothing is left to bring back.
     @discardableResult
     func restoreClearedTabs(_ offer: OfferClearUndo) throws(Rejection) -> Bool {
-        let archived = spaceModel(offer.spaceID).map(BrowserTabCopySources.init(archivedIn:))
-        let copies = try family.commit(
+        try family.commit(
             RestoreClearedTabs(
                 workspaceID: family.workspaceID, windowID: windowID, spaceID: offer.spaceID, clearID: offer.clearID),
             from: self
-        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }
-        if let archived { prepareAcceptedCopies(copies, from: archived) }
-        return copies.isEmpty
+        ).compactMap(\.tabCopied).filter { $0.workspaceID == family.workspaceID }.isEmpty
     }
 }
