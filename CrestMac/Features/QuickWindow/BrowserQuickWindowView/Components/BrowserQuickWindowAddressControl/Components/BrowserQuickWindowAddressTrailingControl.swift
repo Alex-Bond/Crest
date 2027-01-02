@@ -1,10 +1,16 @@
 import SwiftUI
 
 struct BrowserQuickWindowAddressTrailingControl: View {
+    // MARK: - Variables
+
     let page: BrowserPage?
     @Binding var addressText: String
     let isAddressEditing: Bool
     let perform: (BrowserCommand) -> Void
+
+    @Environment(\.browserWindowCommands) private var windowCommands
+
+    // MARK: - Actions - Presentation
 
     var body: some View {
         Group {
@@ -18,11 +24,9 @@ struct BrowserQuickWindowAddressTrailingControl: View {
             } else if let page {
                 BrowserReloadControl(
                     isLoading: page.live.isLoading,
-                    isDeveloperMode: page.isDeveloperModeEnabled,
                     perform: perform,
-                    clearCookiesAndReload: { await page.clearSiteData(.siteData) },
-                    reloadControlSize: BrowserQuickWindowLayout.reloadControlSize,
-                    menuControlSize: BrowserQuickWindowLayout.reloadMenuControlSize
+                    canPerform: { windowCommands?.actions.canPerform($0) == true },
+                    reloadControlSize: BrowserQuickWindowLayout.reloadControlSize
                 )
             }
         }

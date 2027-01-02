@@ -3426,9 +3426,6 @@
     "Clear Cookies" : {
 
     },
-    "Clear Cookies and Reload" : {
-
-    },
     "Clear Cookies for This Site" : {
 
     },
@@ -3471,6 +3468,9 @@
 
     },
     "Clear Shortcut" : {
+
+    },
+    "Clear Site Data and Reload" : {
 
     },
     "Clear what the palette learned?" : {
@@ -3982,9 +3982,6 @@
     "Cookies and website data" : {
 
     },
-    "Cookies Cleared" : {
-
-    },
     "Copied" : {
 
     },
@@ -4133,7 +4130,7 @@
     "Couldn’t Clear Cache" : {
 
     },
-    "Couldn’t Clear Cookies" : {
+    "Couldn’t Clear Site Data" : {
 
     },
     "Couldn’t clear everything" : {
@@ -13859,6 +13856,9 @@
 
     },
     "Site Data" : {
+
+    },
+    "Site Data Cleared" : {
 
     },
     "site data storage local session indexeddb service workers sign out delete remove" : {

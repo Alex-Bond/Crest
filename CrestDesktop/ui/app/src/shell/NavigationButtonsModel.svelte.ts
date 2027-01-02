@@ -20,7 +20,7 @@ export interface NavigationButtonsSource {
  * Back, Forward, and Reload or Stop for the page the window shows. A right
  * click on Back or Forward, or a press held on it, lists that direction of the
  * page's history from the core's `NavigationHistoryMenu`, as the Mac's
- * `BrowserNavigationHistoryMenuTriggerView` does.
+ * `BrowserPlatformNavigationHistoryMenuModifier` does.
  */
 export class NavigationButtonsModel {
     // #region Static Variables

@@ -55,6 +55,7 @@ struct BrowserQuickWindowAddressControl: View {
                     isAddressEditing: isAddressEditing,
                     perform: perform
                 )
+                .environment(\.browserWindowCommands, windowCommands)
                 if let siteControl {
                     BrowserSiteControlButton(configuration: siteControl)
                         .environment(\.browserWindowCommands, windowCommands)
