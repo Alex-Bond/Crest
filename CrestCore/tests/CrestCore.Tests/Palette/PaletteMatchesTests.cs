@@ -43,6 +43,36 @@ public sealed class PaletteMatchesTests {
         }
     }
 
+    /// A password goes out unencrypted only to this device or its own network.
+    [Theory]
+    [InlineData("admin:pw@localhost:3000", "http://admin:pw@localhost:3000", null)]
+    [InlineData("admin:pw@nas.local", "http://admin:pw@nas.local", null)]
+    [InlineData("admin:pw@192.168.1.1", "https://admin:pw@192.168.1.1", "http://admin:pw@192.168.1.1")]
+    [InlineData("admin:pw@[fe80::1]", "http://admin:pw@[fe80::1]", null)]
+    [InlineData("admin:pw@[2001:db8::1]", "https://admin:pw@[2001:db8::1]", null)]
+    [InlineData("admin:pw@203.0.113.7", "https://admin:pw@203.0.113.7", null)]
+    [InlineData("admin:pw@example.org", "https://admin:pw@example.org", null)]
+    public void ALoginKeepsHttpOnlyForALocalAddress(string input, string address, string? fallback) {
+        var (session, space) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var frame = device.Query(Asking(device, device.Open(space), input));
+        var row = Assert.Single(Ranked(frame)).Row;
+        Assert.Equal((PaletteRowKind.OpenAddress, address, fallback), (row.Kind, row.Address, row.HttpFallback));
+        Assert.Null(frame.SuggestionAddress);
+    }
+
+    [Theory]
+    [InlineData("site:medium.com/@username")]
+    [InlineData("npm:@types/node")]
+    [InlineData("jsr:@std/path@1.0")]
+    public void WordsWithAnAtSignButNoPasswordStillSearch(string text) {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var frame = device.Query(Asking(device, device.Open(space), text));
+        Assert.Contains(Ranked(frame), pick => pick.Row.Kind == PaletteRowKind.Search);
+    }
+
     [Fact]
     public void OnlyEligibleEditsReachTheDefaultOrSelectedSuggestionProvider() {
         var (session, space) = PaletteSession([]);

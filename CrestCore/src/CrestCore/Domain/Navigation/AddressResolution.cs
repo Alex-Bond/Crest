@@ -154,6 +154,14 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         return separator > 0 && Uri.CheckSchemeName(value[..separator]) ? separator + 3 : 0;
     }
 
+    /// Whether `address` holds a user name with a password.
+    internal static bool CarriesPassword(Uri address) {
+        int colon = address.UserInfo.IndexOf(':');
+        return colon >= 0 && colon < address.UserInfo.Length - 1;
+    }
+
+    /// Whether `value`, typed as one address, holds a password, even when the
+    /// rest of it names no host.
     internal static bool HasPassword(string value) {
         if (!value.Contains('@')) return false;
         var rest = value.AsSpan(AuthorityStart(value));
@@ -161,11 +169,14 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
         var authority = end < 0 ? rest : rest[..end];
         int colon = authority.IndexOf(':');
         if (colon < 0 || authority.ContainsAny(" \t\r\n")) return false;
-        if (colon < authority.LastIndexOf('@')) return true;
+        int at = authority.LastIndexOf('@');
+        // Nothing stands between the two signs in a package name such as npm:@types/node.
+        if (colon + 1 < at) return true;
 
         // A raw /, ? or # can split a mistyped password. Keep it out of
-        // search unless the prefix is a valid host and port, as in localhost:3000/@user.
-        return end >= 0 && rest[end..].Contains('@') && !value.Any(char.IsWhiteSpace)
+        // search unless the prefix is a valid host and port, as in localhost:3000/@user,
+        // or the text narrows a search, as in site:example.com/@user.
+        return end >= 0 && rest[end..].Contains('@') && !IsSearchOperator(value) && !value.Any(char.IsWhiteSpace)
             && !Uri.TryCreate(WebScheme.Http.Address(authority.ToString()), UriKind.Absolute, out _);
     }
 
@@ -254,17 +265,19 @@ public sealed record AddressResolution(string Url, string? SearchQuery, string? 
     #region Actions - Address parsing
 
     /// What `value`, typed without a scheme, loads when it names a host: one
-    /// with a password over https only, a local host over http, and any other dotted host
-    /// over https, falling back to http when https can't reach it. Null when
-    /// it names no host.
+    /// that only this network answers over http, and any other dotted host
+    /// over https, falling back to http when https can't reach it. A password
+    /// falls back only on a local address. Null when it names no host.
     private static AddressResolution? SchemelessAddress(string value) {
         if (value.Any(char.IsWhiteSpace) || HasLeadingScheme(value)
             || !Uri.TryCreate(WebScheme.Http.Address(value), UriKind.Absolute, out var typed) || typed.Host.Length == 0)
             return null;
-        // Never downgrade a password to plaintext, even on a local network.
-        if (typed.UserInfo.Contains(':')) return new(WebScheme.Https.Address(value), null);
+        // A password travels unencrypted only on this device or its own network.
+        bool password = CarriesPassword(typed);
+        if (password && !new LocalDevelopmentAddress(typed.Scheme, typed.Host).IsLocal) return new(WebScheme.Https.Address(value), null);
         if (IsLocal(typed, value)) return new(WebScheme.Http.Address(value), null);
-        return value.Contains('.') ? new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value)) : null;
+        if (value.Contains('.')) return new(WebScheme.Https.Address(value), null, HttpFallback: WebScheme.Http.Address(value));
+        return password ? new(WebScheme.Https.Address(value), null) : null;
     }
 
     /// Whether `address`, read from `typed` without a scheme, names a host

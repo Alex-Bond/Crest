@@ -28,8 +28,9 @@ public sealed partial class Palette {
         }
         if (resolution is null || !Uri.TryCreate(resolution.Url, UriKind.Absolute, out var url)) return [];
         if (resolution.SearchQuery is { } searched) return [Searching(searched, resolution.Url)];
-        if (AddressResolution.IsViewSource(resolution.Url) || url.UserInfo.Contains(':'))
-            return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", resolution.Url, address: resolution.Url)];
+        if (AddressResolution.IsViewSource(resolution.Url) || AddressResolution.CarriesPassword(url))
+            return [PaletteRow.Of(PaletteRowKind.OpenAddress, $"Open {WebAddress.HostTitleOf(url)}", resolution.Url, address: resolution.Url,
+                httpFallback: resolution.HttpFallback)];
         bool typedScheme = Uri.TryCreate(query.Text, UriKind.Absolute, out var typed) && WebScheme.Named(typed.Scheme) is not null;
         bool typedWww = url.Host.StartsWith(WebAddress.WorldWideWeb, StringComparison.OrdinalIgnoreCase);
         string? known = Known(resolution.Url, typedScheme ? url.Scheme : null, typedWww ? url.Host : null);
