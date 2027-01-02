@@ -5,7 +5,9 @@
       "category": "improved",
       "message": "Right-click or press and hold Reload to bypass the cache or clear site data and reload. Thanks to Alex Bondarevskyi (@Alex-Bond).",
       "platforms": [
-        "mac"
+        "mac",
+        "windows",
+        "linux"
       ]
     },
     {

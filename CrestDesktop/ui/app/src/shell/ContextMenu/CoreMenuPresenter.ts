@@ -120,11 +120,11 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
-    public openAt(event: MouseEvent, question: PendingMenuQuestion): void {
+    public openAt(event: MouseEvent, question: PendingMenuQuestion, scope?: MenuChoiceScope): void {
         event.preventDefault();
         event.stopPropagation();
         const label = event.currentTarget instanceof Element ? this.anchorLabel(event.currentTarget) : undefined;
-        void this.open({ clientX: event.clientX, clientY: event.clientY, label }, question);
+        void this.open({ clientX: event.clientX, clientY: event.clientY, label }, question, scope);
     }
 
     /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
