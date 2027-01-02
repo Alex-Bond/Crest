@@ -10,6 +10,7 @@ test("clearing from Reload stays on the shown tab under a Peek and refuses stale
         server: { middlewareMode: true, watch: null, ws: false },
     });
     context.after(() => server.close());
+    const { render } = await server.ssrLoadModule("svelte/server");
     const { LayoutPieces } = await server.ssrLoadModule("/src/shell/Layout/LayoutPieces.svelte.ts");
     const { PageReloadModel } = await server.ssrLoadModule("/src/shell/Sidebar/PageReloadModel.svelte.ts");
     const { BrowserCommand, MenuCommandChoice, MenuActionRow } = await server.ssrLoadModule("@crest/contracts");
@@ -25,23 +26,26 @@ test("clearing from Reload stays on the shown tab under a Peek and refuses stale
         },
         async send(intent) {
             sent.push(intent);
+            return [];
         },
     };
     const presented = [];
     const menus = { layer: { present: (_point, rows) => presented.push(...rows) } };
-    const { navigation } = new LayoutPieces({
-        session: { core },
-        projection,
-        commands,
-        menus,
-        browsing: { hides: () => false },
-    });
     globalThis.Element = class {};
     context.after(() => delete globalThis.Element);
-    navigation.openMenu(new PageReloadModel(navigation), {
-        currentTarget: { isConnected: true },
-        preventDefault() {},
-        stopPropagation() {},
+    await render(() => {
+        const { navigation } = new LayoutPieces({
+            session: { core },
+            projection,
+            commands,
+            menus,
+            browsing: { hides: () => false },
+        });
+        navigation.openMenu(new PageReloadModel(navigation), {
+            currentTarget: { isConnected: true },
+            preventDefault() {},
+            stopPropagation() {},
+        });
     });
     await setImmediate();
     assert.equal(presented.length, 1);
